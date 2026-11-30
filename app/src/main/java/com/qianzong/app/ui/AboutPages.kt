@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,29 +53,45 @@ val sponsorshipWallets=listOf(
     var page by rememberSaveable {mutableStateOf<String?>(null)}
     var license by rememberSaveable {mutableStateOf<String?>(null)}
     val update by updates.state.collectAsState()
+    var awaitingUpdate by rememberSaveable {mutableStateOf(false)}
+    var updateDialog by rememberSaveable {mutableStateOf(false)}
+    LaunchedEffect(awaitingUpdate,update.checking,update.checked,update.error) {
+        if(awaitingUpdate&&!update.checking) {
+            awaitingUpdate=false
+            if(update.release!=null) updateDialog=true
+            else Toast.makeText(context,tr(update.error?:"update_latest"),Toast.LENGTH_LONG).show()
+        }
+    }
     fun open(url:String) {runCatching {context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure {Toast.makeText(context,tr("about_link_failed"),Toast.LENGTH_LONG).show()}}
     Box {
-        Box(if(page!=null) Modifier.clearAndSetSemantics {} else Modifier) {
+        Box(if(page!=null||license!=null) Modifier.clearAndSetSemantics {} else Modifier) {
             AboutShell(tr("about"),onClose) {
                 AboutPanel {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                        Image(painterResource(R.drawable.ic_launcher),null,Modifier.size(64.dp))
+                        Image(painterResource(R.drawable.ic_launcher),null,Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
                         Column {Text(tr("app_name"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("V${BuildConfig.VERSION_NAME}",style=MaterialTheme.typography.bodyMedium)}
                     }
                     Text(tr("about_tagline"),Modifier.padding(top=8.dp))
                 }
                 AboutPanel {Text(tr("about_intro"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text(tr("about_intro_body"));Text(tr("about_ai_credit"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-                Text(tr("about_more"),Modifier.padding(start=8.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
                 val rows=listOf(
                     Triple("about_github",Icons.Outlined.Code,"about_github_desc"),Triple("about_sponsor",Icons.Outlined.FavoriteBorder,"about_sponsor_desc"),
                     Triple("about_disclaimer",Icons.Outlined.Info,"about_disclaimer_desc"),Triple("about_licenses",Icons.Outlined.Description,"about_licenses_desc"),
                     Triple("about_app_license",Icons.Outlined.VerifiedUser,"about_app_license_desc"),Triple("about_privacy",Icons.Outlined.PrivacyTip,"about_privacy_desc"),
                     Triple("about_version",Icons.Outlined.SystemUpdate,"about_version_desc"))
-                Column(verticalArrangement=Arrangement.spacedBy(if(LocalAppStyle.current==AppStyle.MATERIAL) 3.dp else 8.dp)) {
-                    rows.forEachIndexed {i,(key,icon,description)->AboutPanel(i,rows.size) {
+                AboutPanel {
+                    Text(tr("about_more"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                    Column {
+                    rows.forEachIndexed {i,(key,icon,description)->
                         AboutRow(tr(key),if(key=="about_version") when {update.checking->tr("update_checking");update.release!=null->tr("update_available",update.release!!.version);else->tr(description,BuildConfig.VERSION_NAME)} else tr(description),icon,key,update.release!=null&&key=="about_version") {
-                            when(key) {"about_github"->open(ProjectLinks.REPOSITORY);"about_app_license"->{page=key;license="LICENSE.txt"};"about_version"->{page=key;if(update.release==null) updates.check()};else->page=key}
+                            when(key) {
+                                "about_github"->open(ProjectLinks.REPOSITORY)
+                                "about_app_license"->license="LICENSE.txt"
+                                "about_version"->if(update.downloading||update.apk!=null) updateDialog=true else if(!update.checking) {updates.check();awaitingUpdate=true}
+                                else->page=key
+                            }
                         }
+                        if(i<rows.lastIndex) AboutDivider(60)
                     }}
                 }
             }
@@ -92,21 +109,26 @@ val sponsorshipWallets=listOf(
                                 "AndroidLiquidGlass / Backdrop" to "AndroidLiquidGlass-Apache-2.0.txt","Coil 2.7.0" to "Coil-Apache-2.0.txt",
                                 "MaterialKolor 3.0.1" to "MaterialKolor-MIT.txt","Material Color Utilities" to "Apache-2.0.txt","BondMail" to "BondMail-MIT.txt",
                                 tr("about_notices") to "THIRD_PARTY_NOTICES.md")
-                            notices.forEach {(name,file)->AboutPanel {AboutRow(name,tr("about_full_license"),Icons.Outlined.Description,"license-$file") {license=file}}}
+                            AboutPanel {Column {notices.forEachIndexed {i,(name,file)->
+                                AboutRow(name,tr("about_full_license"),Icons.Outlined.Description,"license-$file") {license=file}
+                                if(i<notices.lastIndex) AboutDivider(60)
+                            }}}
                         }
-                        "about_app_license"->{Text(tr("about_license_scope"));AppButton(tr("about_full_license"),{license="LICENSE.txt"})}
-                        "about_version"->UpdateContent(updates) {open(ProjectLinks.RELEASES)}
                     }
                 }
             }
         }}
         license?.let {file->key(file) {
-            AboutShell(tr("about_full_license"),{license=null;if(page=="about_app_license") page=null}) {
+            AboutShell(tr(if(file=="LICENSE.txt") "about_app_license" else "about_full_license"),{license=null}) {
                 if(file=="LICENSE.txt") Text(tr("about_license_scope"))
                 val text=remember(file) {context.assets.open("licenses/$file").bufferedReader().use {it.readText()}}
                 SelectionContainer {Text(text,style=MaterialTheme.typography.bodySmall)}
             }
         }}
+        if(updateDialog&&update.release!=null) AppModal(true,tr("update_available",update.release!!.version),{updates.cancel();updateDialog=false},solidSurface=true) {
+            UpdateContent(updates) {open(ProjectLinks.RELEASES)}
+            AppSecondaryButton({updates.cancel();updateDialog=false},Modifier.fillMaxWidth().testTag("dismissUpdate")) {Text(tr("cancel"))}
+        }
     }
 }
 
@@ -139,13 +161,20 @@ val sponsorshipWallets=listOf(
             Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
             Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.AutoMirrored.Outlined.OpenInNew,null,Modifier.size(18.dp))
+        if(tag=="about_version"&&subtitle==LocalStrings.current("update_checking")) AppLoadingIndicator()
+        else Icon(if(tag=="about_github") Icons.AutoMirrored.Outlined.OpenInNew else Icons.Outlined.ChevronRight,null,Modifier.size(18.dp))
     }
 }
+@Composable private fun AboutDivider(inset:Int=0) {
+    HorizontalDivider(Modifier.padding(start=inset.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.45f))
+}
 @Composable private fun DocumentSections(keys:List<String>) {
-    Column(verticalArrangement=Arrangement.spacedBy(if(LocalAppStyle.current==AppStyle.MATERIAL) 3.dp else 12.dp)) {
-        keys.forEachIndexed {i,key->AboutPanel(i,keys.size) {SelectionContainer {Text(LocalStrings.current(key))}}}
-    }
+    AboutPanel {Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        keys.forEachIndexed {i,key->
+            SelectionContainer {Text(LocalStrings.current(key))}
+            if(i<keys.lastIndex) AboutDivider()
+        }
+    }}
 }
 @Composable private fun SponsorContent() {
     val tr=LocalStrings.current;val context=LocalContext.current
@@ -173,15 +202,13 @@ val sponsorshipWallets=listOf(
     val state by updates.state.collectAsState();val tr=LocalStrings.current;val context=LocalContext.current
     fun install() {runCatching {updates.install(context)}.onFailure {Toast.makeText(context,tr.error(it),Toast.LENGTH_LONG).show()}}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {if(context.packageManager.canRequestPackageInstalls()) install()}
-    Text("V${BuildConfig.VERSION_NAME}",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
     when {
         state.checking->{AppLoadingIndicator();Text(tr("update_checking"))}
         state.release!=null->{
             val release=state.release!!
-            Text(tr("update_available",release.version),style=MaterialTheme.typography.titleMedium)
-            SelectionContainer {Text(release.notes.ifBlank {tr("update_no_notes")} )}
+            SelectionContainer {Text(release.notes.ifBlank {tr("update_no_notes")},Modifier.heightIn(max=200.dp).verticalScroll(rememberScrollState()))}
             when {
-                state.downloading->{LinearProgressIndicator(progress={state.progress/100f},modifier=Modifier.fillMaxWidth());Text(tr("update_progress",state.progress));AppSecondaryButton(updates::cancel) {Text(tr("cancel"))}}
+                state.downloading->{LinearProgressIndicator(progress={state.progress/100f},modifier=Modifier.fillMaxWidth());Text(tr("update_progress",state.progress))}
                 state.apk!=null->AppButton(tr("update_install"),{
                     if(context.packageManager.canRequestPackageInstalls()) install()
                     else runCatching {permission.launch(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")))}.onFailure {Toast.makeText(context,tr("about_link_failed"),Toast.LENGTH_LONG).show()}
@@ -192,7 +219,6 @@ val sponsorshipWallets=listOf(
         state.checked->Text(tr("update_latest"))
     }
     state.error?.let {Text(tr(it),color=MaterialTheme.colorScheme.error)}
-    if(!state.checking&&!state.downloading) AppSecondaryButton(updates::check,Modifier.fillMaxWidth().testTag("checkAppUpdate")) {Text(tr("about_check_update"))}
     Text(tr("update_install_note"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     AppTextButton(onWeb) {Text(tr("update_open_releases"))}
 }

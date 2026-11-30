@@ -1,6 +1,6 @@
 # 钱踪 · QianZong
 
-一款本地优先的 Android 多币种记账与资产管理应用。首个公开版本为 **v1.0.0**。
+一款本地优先的 Android 多币种记账与资产管理应用。当前版本为 **v1.0.1**，首个公开版本为 v1.0.0。
 
 [下载安装包](https://github.com/GGBond-xxg/QianZong/releases/latest) · [反馈问题](https://github.com/GGBond-xxg/QianZong/issues)
 
@@ -18,7 +18,7 @@
 
 Android 8.0（API 26）及以上；APK 包含 arm64-v8a 和 x86_64。
 
-从 Releases 下载 `qianzong-1.0.0.apk`。安装时按 Android 提示允许此来源安装应用。应用内从 **设置 → 关于 → 软件版本** 检查后续版本，下载完成后交给系统安装器确认安装。
+从 Releases 下载 `qianzong-1.0.1.apk`。安装时按 Android 提示允许此来源安装应用。应用内从 **设置 → 关于 → 软件版本** 检查后续版本，下载完成后交给系统安装器确认安装。
 
 应用只接受本仓库正式 Release 中命名匹配的 APK，并核对 GitHub 提供的 SHA-256、包名、版本和当前安装的签名。GitHub 无法访问时可稍后重试。升级请覆盖安装，勿先卸载；卸载会删除本地账本。
 

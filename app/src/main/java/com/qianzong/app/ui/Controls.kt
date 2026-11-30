@@ -96,7 +96,7 @@ import java.time.*
 }
 
 /** Each popup owns its background source, so cross-window coordinates cannot go stale. */
-@Composable fun AppModal(show:Boolean,title:String,onDismiss:()->Unit,content:@Composable ColumnScope.()->Unit) {
+@Composable fun AppModal(show:Boolean,title:String,onDismiss:()->Unit,solidSurface:Boolean=false,content:@Composable ColumnScope.()->Unit) {
     when(LocalAppStyle.current) {
         AppStyle.MIUIX -> top.yukonga.miuix.kmp.window.WindowDialog(show=show,title=title,onDismissRequest=onDismiss) {
             DialogSystemBars()
@@ -113,7 +113,13 @@ import java.time.*
         }
         AppStyle.GLASS -> if(show) Dialog(onDismissRequest=onDismiss) {
             DialogSystemBars()
-            ThemeCanvas(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))) {
+            if(solidSurface) Surface(shape=RoundedCornerShape(32.dp),color=MaterialTheme.colorScheme.surface) {
+                CompositionLocalProvider(LocalGlassBackdrop provides null) {
+                Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    Text(title,style=MaterialTheme.typography.headlineSmall);content()
+                }
+                }
+            } else ThemeCanvas(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))) {
                 Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(32.dp),emphasis=true).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Text(title,style=MaterialTheme.typography.headlineSmall);content()
                 }

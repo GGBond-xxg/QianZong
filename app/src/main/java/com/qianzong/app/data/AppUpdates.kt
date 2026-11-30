@@ -52,7 +52,7 @@ object ReleaseParser {
     }.getOrDefault(false)
 }
 
-class GitHubUpdates {
+open class GitHubUpdates {
     private fun open(url:String):HttpsURLConnection {
         var next=url
         repeat(6) {
@@ -74,7 +74,7 @@ class GitHubUpdates {
         }
         error("update_invalid")
     }
-    suspend fun latest():AppRelease=withContext(Dispatchers.IO) {
+    open suspend fun latest():AppRelease=withContext(Dispatchers.IO) {
         val connection=open(ProjectLinks.API)
         try {
             val bytes=connection.inputStream.use {it.readBytesLimited(1_000_000)}
@@ -124,9 +124,9 @@ class GitHubUpdates {
 }
 data class AppUpdateState(val checking:Boolean=false,val downloading:Boolean=false,val progress:Int=0,
     val release:AppRelease?=null,val checked:Boolean=false,val error:String?=null,val apk:File?=null)
-class AppUpdateViewModel(app:Application):AndroidViewModel(app) {
+class AppUpdateViewModel @JvmOverloads constructor(app:Application,private val client:GitHubUpdates=GitHubUpdates()):AndroidViewModel(app) {
     private val mutable=MutableStateFlow(AppUpdateState());val state=mutable.asStateFlow()
-    private val client=GitHubUpdates();private var job:Job?=null
+    private var job:Job?=null
     fun check() {
         if(job?.isActive==true) return
         mutable.value=AppUpdateState(checking=true)

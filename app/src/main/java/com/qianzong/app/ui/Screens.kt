@@ -99,7 +99,7 @@ import java.time.format.DateTimeFormatter
         selectedIds=selectedIds.filter {it in visibleIds}
         if(selectedIds.isEmpty()) confirmDelete=false
     }
-    LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(if(material) 3.dp else 16.dp)) {
+    LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(if(material) 3.dp else 0.dp)) {
         item {
             val summary=totals(state.entries.filter {month.contains(it.time)})
             AppCard {
@@ -115,7 +115,7 @@ import java.time.format.DateTimeFormatter
                 }
             }
         }
-        item { Row(verticalAlignment=Alignment.CenterVertically) { Text(tr("entry_count" ,filtered.size),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium); AppTextButton(onClick={expanded=!expanded}) { Text(if(expanded) tr("hide_filters") else tr("search_filters")) } } }
+        item { Row(Modifier.padding(top=16.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) { Text(tr("entry_count" ,filtered.size),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium); AppTextButton(onClick={expanded=!expanded}) { Text(if(expanded) tr("hide_filters") else tr("search_filters")) } } }
         if(expanded) item {
             AppCard {
                 AppField(query,{query=it},tr("search_hint"))
@@ -157,7 +157,7 @@ import java.time.format.DateTimeFormatter
             }
         }
         filtered.groupBy { Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() }.forEach { (date,rows) ->
-            item(key="date$date") { Text(date.format(DateTimeFormatter.ofPattern(tr("ledger_date_pattern"),tr.locale)),modifier=Modifier.padding(top=12.dp,bottom=5.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+            item(key="date$date") { Text(date.format(DateTimeFormatter.ofPattern(tr("ledger_date_pattern"),tr.locale)),modifier=Modifier.padding(top=20.dp,bottom=12.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant) }
             itemsIndexed(rows,key={_,e->e.id}) {index,e->
                 val toggle={if(!deleting) {selectionMode=true;selectedIds=if(e.id in selectedIds) selectedIds-e.id else selectedIds+e.id;deleteError=null}}
                 val click={if(!deleting) {if(!selectionMode) onEdit(e) else toggle()}}
@@ -166,7 +166,11 @@ import java.time.format.DateTimeFormatter
                         modifier=Modifier.animateItem(fadeInSpec=androidx.compose.animation.core.tween(180),placementSpec=androidx.compose.animation.core.tween(280))) {
                         EntryRowContent(e,state.settings.base,e.id in selectedIds)
                     }
-                } else EntryRow(e,state.settings.base,e.id in selectedIds,click,toggle)
+                } else Box(Modifier.fillMaxWidth().joinedSurface(index,rows.size,e.id in selectedIds)
+                    .semantics {selected=e.id in selectedIds}
+                    .combinedClickable(role=Role.Button,onClick=click,onLongClick=toggle).padding(16.dp)) {
+                    EntryRowContent(e,state.settings.base,e.id in selectedIds)
+                }
             }
         }
     }
@@ -256,7 +260,7 @@ import java.time.format.DateTimeFormatter
         } }
         item { IncomeExpenseChoice(kind=="收入") {kind=if(it) "收入" else "支出"} }
         if(categoryTotals.isEmpty()) item {EmptyCard(tr("empty_period_title" ,period.label,kind),tr("empty_period_body"))}
-        item {Column(verticalArrangement=Arrangement.spacedBy(if(material) 3.dp else 12.dp)) {
+        item {Column(verticalArrangement=Arrangement.spacedBy(if(material) 3.dp else 0.dp)) {
         categoryTotals.forEachIndexed { index,(name,value) -> ListPanel(index,categoryTotals.size) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {Text(tr.label(name));Text(money(value,state.settings.base),fontWeight=FontWeight.SemiBold)}
             val progress=if(total>0) value.toFloat()/total else 0f
@@ -274,12 +278,12 @@ import java.time.format.DateTimeFormatter
     var sort by rememberSaveable {mutableStateOf(runCatching {AssetSort.valueOf(preferences.getString("sort",null)?:"")}.getOrDefault(AssetSort.UPDATED))}
     var sortOpen by remember {mutableStateOf(false)}
     val sum=NativeCore.total(state.assets.map {it.baseAmount})
-    LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(if(LocalAppStyle.current==AppStyle.MATERIAL) 3.dp else 16.dp)) {
+    LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(if(LocalAppStyle.current==AppStyle.MATERIAL) 3.dp else 0.dp)) {
         item {HeroCard {
             Text(tr("assets_total_title"),color=heroTextColor())
             Text(money(sum,state.settings.base),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold,color=heroTextColor())
         } }
-        item {Row(Modifier.padding(top=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        item {Row(Modifier.padding(top=20.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(tr("holdings_title"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
             Box {
                 AppIconButton(onClick={sortOpen=true},modifier=Modifier.testTag("assetSort").semantics {contentDescription="${tr("asset_sort")} · ${tr(sort.labelKey)}"}) {Icon(Icons.Outlined.Sort,null)}
@@ -315,7 +319,7 @@ import java.time.format.DateTimeFormatter
                 HoldingRow(a,state.settings.base,!state.refreshingAssets,index,assets.size) {onEdit(a)}
             }
         }
-        item {Row(Modifier.fillMaxWidth().padding(top=20.dp),verticalAlignment=Alignment.CenterVertically) {
+        item {Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically) {
             Text(tr("loans"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
             AppSecondaryButton({onLoan("new")},modifier=Modifier.testTag("addLoan")) {Text(tr("add_loan"))}
         }}

@@ -32,9 +32,8 @@ import java.math.BigDecimal
     val hasPrice=hasQuantity && asset.unitPrice.isNotBlank()
     val foreign=asset.currency!=base
     val shape=if(LocalAppStyle.current==AppStyle.MATERIAL) groupShape(index,count) else RoundedCornerShape(16.dp)
-    val background=if(LocalAppStyle.current==AppStyle.GLASS) Modifier.glassSurface(shape) else
-        Modifier.background(MaterialTheme.colorScheme.surface,shape)
-    Row(Modifier.fillMaxWidth().testTag("holding-${asset.id}").clip(shape).then(background)
+    val background=if(LocalAppStyle.current==AppStyle.MATERIAL) Modifier.clip(shape).background(MaterialTheme.colorScheme.surface,shape) else Modifier.joinedSurface(index,count)
+    Row(Modifier.fillMaxWidth().testTag("holding-${asset.id}").then(background)
         .clickable(enabled=enabled,onClick=onClick).padding(horizontal=14.dp,vertical=16.dp),
         horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(if(hasPrice) 1.25f else 2.25f),verticalArrangement=Arrangement.spacedBy(10.dp)) {

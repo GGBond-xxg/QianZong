@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.qianzong.app.ui
 
+import androidx.compose.material.icons.outlined.ChevronRight
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -412,9 +414,12 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
         }
         }
         Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        SettingsSection(tr("about")) {row {AppSecondaryButton(onAbout,Modifier.fillMaxWidth().testTag("openAbout"),enabled=!busy) {
-            Text(tr("about"),Modifier.weight(1f));Text("V${com.qianzong.app.BuildConfig.VERSION_NAME}",style=MaterialTheme.typography.bodySmall)
-        }}}
+        AppCard(modifier=Modifier.testTag("openAbout"),onClick=if(busy) null else onAbout) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text(tr("about"),Modifier.weight(1f));Text("V${com.qianzong.app.BuildConfig.VERSION_NAME}",style=MaterialTheme.typography.bodySmall)
+                Icon(Icons.Outlined.ChevronRight,null,Modifier.padding(start=8.dp))
+            }
+        }
         }
         }
         if(error!=null) Text(tr.error(error!!),color=MaterialTheme.colorScheme.error)
