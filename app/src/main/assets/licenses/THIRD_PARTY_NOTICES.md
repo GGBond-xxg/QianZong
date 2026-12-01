@@ -4,9 +4,9 @@
 
 - AndroidX Activity, Lifecycle, Core and Jetpack Compose: Apache-2.0, copyright The Android Open Source Project and contributors.
 - Kotlin and kotlinx.coroutines: Apache-2.0, copyright JetBrains and contributors.
-- MIUIX 0.9.4: Apache-2.0, copyright the MIUIX contributors.
+- MIUIX 0.9.5-rc03: Apache-2.0, copyright the MIUIX contributors.
 - Coil 2.7.0: Apache-2.0, copyright 2023 Coil Contributors; full text in `licenses/Coil-Apache-2.0.txt`.
-- MaterialKolor 3.0.1: MIT, copyright Jordon de Hoog; full text in `licenses/MaterialKolor-MIT.txt`. Its Material Color Utilities implementation retains Google's Apache-2.0 licensing.
+- MaterialKolor 6.0.0: MIT, copyright Jordon de Hoog; full text in `licenses/MaterialKolor-MIT.txt`. Its Material Color Utilities implementation retains Google's Apache-2.0 licensing.
 - BondMail: MIT, copyright 2026 GGBond-xxg. The about-page structure, public sponsorship addresses and QR images are adapted from the maintainer-provided template. The app identity, navigation, privacy text, actual dependency list and GitHub updater were adapted for QianZong. Full MIT text is bundled as `BondMail-MIT.txt`.
 
 The complete Apache-2.0 text is in `licenses/Apache-2.0.txt`. These notices and full license texts are available offline under Settings → About → Open-source notices. Third-party rights remain with their respective owners. Liquid Glass is a visual style name; no affiliation with Apple or use of Apple's proprietary interface code is claimed.
@@ -30,3 +30,11 @@ The shared LiquidButton now uses the Catalog's default optical highlight/shadow 
 ## MaterialKolor
 
 Version 0.1.10 adds the Maven dependency `com.materialkolor:material-kolor:3.0.1` for complete Material TonalSpot palettes. Source: https://github.com/jordond/MaterialKolor . The wallpaper/custom-seed selection behavior and seven seed choices follow the user-authorized local BondMail `MailTheme.kt` / `AppSettings.kt`; no BondMail account data or credentials are copied.
+
+## MIUIX 0.9.5-rc03 integration
+
+Compose 1.13 compatibility changes in the vendored Backdrop core replace `asFrameworkPaint()` with the Android `nativePaint` extension in HighlightModifier.kt and ShadowModifier.kt. Optical formulas and gesture behavior are unchanged. Glass content cards and joined groups use app-owned borderless filled surfaces; floating controls retain their existing optical rendering.
+
+The MIUIX upgrade migrates the Material theme adapter to material-kolor-material3 6.0.0, matching MIUIX's color-utilities engine. SPEC_2021 remains explicit to preserve the existing TonalSpot color specification.
+
+The 0.9.5-rc03 integration uses the official ui, glass, preference and icons-symbol modules. The native dock/backdrop setup, preference grouping and typography bridge follow the user-authorized local BondMail MIUIX adapters; QianZong retains its own destinations, labels and business state. Official GlassNavigationBar owns its gestures and accessibility. Android versions below API 33 use the official FloatingNavigationBar without shader effects.

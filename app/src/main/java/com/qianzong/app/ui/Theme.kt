@@ -12,7 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
+import com.materialkolor.material3.dynamicColorScheme
+import com.materialkolor.dynamiccolor.ColorSpec
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -58,7 +59,7 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
             AppStyle.MATERIAL -> {
                 val context=LocalContext.current
                 val seed=ThemeColor.entries.find {it.name==settings.themeColor}?:ThemeColor.GREEN
-                val custom=remember(seed,dark) {dynamicColorScheme(seedColor=Color(seed.argb),isDark=dark,style=PaletteStyle.TonalSpot)}
+                val custom=remember(seed,dark) {dynamicColorScheme(seedColor=Color(seed.argb),isDark=dark,style=PaletteStyle.TonalSpot,specVersion=ColorSpec.SpecVersion.SPEC_2021)}
                 val scheme=if(settings.dynamicColor && Build.VERSION.SDK_INT>=31) {
                     if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
                 } else custom
@@ -66,10 +67,15 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
                 scheme.copy(background=scheme.surfaceContainerLowest,surface=scheme.surfaceContainerHigh)
             }
             AppStyle.MIUIX -> base.copy(
-                primary=m.primary,onPrimary=m.onPrimary,primaryContainer=m.primary,onPrimaryContainer=m.onPrimary,
-                secondaryContainer=m.secondaryVariant,onSecondaryContainer=m.onSecondaryVariant,
+                primary=m.primary,onPrimary=m.onPrimary,primaryContainer=m.primaryContainer,onPrimaryContainer=m.onPrimaryContainer,
+                secondary=m.primaryVariant,onSecondary=m.onPrimaryVariant,
+                secondaryContainer=m.tertiaryContainer,onSecondaryContainer=m.onTertiaryContainer,
+                tertiary=m.primaryVariant,onTertiary=m.onPrimaryVariant,tertiaryContainer=m.tertiaryContainer,onTertiaryContainer=m.onTertiaryContainer,
                 surface=m.surfaceContainer,onSurface=m.onSurfaceContainer,background=m.surface,onBackground=m.onSurface,
-                surfaceContainer=m.surfaceContainer,onSurfaceVariant=m.onSurfaceVariantSummary,outline=m.outline,error=m.error
+                surfaceVariant=m.surfaceVariant,surfaceContainer=m.surfaceContainer,surfaceContainerLowest=m.background,
+                surfaceContainerLow=m.surfaceContainer,surfaceContainerHigh=m.surfaceContainerHigh,surfaceContainerHighest=m.surfaceContainerHighest,
+                onSurfaceVariant=m.onSurfaceVariantSummary,outline=m.outline,outlineVariant=m.dividerLine,
+                error=m.error,onError=m.onError,errorContainer=m.errorContainer,onErrorContainer=m.onErrorContainer
             )
             AppStyle.GLASS -> if(dark) darkColorScheme(
                 primary=Color(0xFFB4CEFF),onPrimary=Color(0xFF06275B),primaryContainer=Color(0xFF294976),onPrimaryContainer=Color(0xFFE6EEFF),
@@ -84,9 +90,15 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
         val standard=Typography()
         val typography=when(settings.style) {
             AppStyle.MATERIAL -> standard
-            AppStyle.MIUIX -> standard.copy(headlineLarge=MiuixTheme.textStyles.title1,headlineSmall=MiuixTheme.textStyles.title3,
-                titleLarge=MiuixTheme.textStyles.title4,titleMedium=MiuixTheme.textStyles.title4,bodyLarge=MiuixTheme.textStyles.main,
-                bodyMedium=MiuixTheme.textStyles.body1,bodySmall=MiuixTheme.textStyles.footnote1,labelLarge=MiuixTheme.textStyles.button)
+            AppStyle.MIUIX -> {
+                val t=MiuixTheme.textStyles
+                fun androidx.compose.ui.text.TextStyle.bridge()=copy(color=Color.Unspecified)
+                Typography(displayLarge=t.title1.bridge(),displayMedium=t.title1.bridge(),displaySmall=t.title2.bridge(),
+                    headlineLarge=t.title1.bridge(),headlineMedium=t.title2.bridge(),headlineSmall=t.title3.bridge(),
+                    titleLarge=t.title2.bridge(),titleMedium=t.title4.bridge(),titleSmall=t.headline1.bridge(),
+                    bodyLarge=t.main.bridge(),bodyMedium=t.body1.bridge(),bodySmall=t.body2.bridge(),
+                    labelLarge=t.button.bridge(),labelMedium=t.subtitle.bridge(),labelSmall=t.footnote1.bridge())
+            }
             AppStyle.GLASS -> standard.copy(headlineLarge=standard.headlineLarge.copy(fontWeight=FontWeight.Bold,letterSpacing=(-.8).sp),
                 headlineSmall=standard.headlineSmall.copy(fontWeight=FontWeight.SemiBold),titleLarge=standard.titleLarge.copy(fontWeight=FontWeight.SemiBold))
         }
@@ -126,6 +138,13 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
     return this.clip(shape).then(optical).border(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=if(dark) .2f else .8f),Color.White.copy(alpha=.08f))),shape)
 }
 
+/** Content uses a quiet filled surface; optical rims belong to floating controls. */
+@Composable fun Modifier.glassContentSurface(shape:Shape=RoundedCornerShape(26.dp)):Modifier {
+    val translucent=LocalSettings.current.effects && LocalEffectsAllowed.current && Build.VERSION.SDK_INT>=33
+    val dark=MaterialTheme.colorScheme.background.luminance()<.5f
+    return clip(shape).background(MaterialTheme.colorScheme.surface.copy(alpha=if(translucent) {if(dark) .72f else .82f} else 1f))
+}
+
 @Composable fun AppCard(modifier:Modifier=Modifier,onClick:(()->Unit)?=null,content:@Composable ColumnScope.()->Unit) {
     val body:@Composable ColumnScope.()->Unit={Column(verticalArrangement=Arrangement.spacedBy(12.dp),content=content)}
     when(LocalAppStyle.current) {
@@ -136,20 +155,20 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
             if(onClick==null) Card(modifier=cardModifier,colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),shape=RoundedCornerShape(24.dp)) {Column(Modifier.padding(20.dp),content=body)}
             else Card(onClick=onClick,modifier=cardModifier,colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),shape=RoundedCornerShape(24.dp)) {Column(Modifier.padding(20.dp),content=body)}
         }
-        AppStyle.GLASS -> Column(modifier.fillMaxWidth().glassSurface().then(if(onClick!=null) Modifier.clickable(onClick=onClick) else Modifier).padding(20.dp),content=body)
+        AppStyle.GLASS -> Column(modifier.fillMaxWidth().glassContentSurface().then(if(onClick!=null) Modifier.clickable(onClick=onClick) else Modifier).padding(20.dp),content=body)
     }
 }
 @Composable fun HeroCard(compact:Boolean=false,content:@Composable ColumnScope.()->Unit) {
     when(LocalAppStyle.current) {
         AppStyle.MATERIAL -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(if(compact) 16.dp else 24.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
         AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.Card(modifier=Modifier.fillMaxWidth(),insideMargin=PaddingValues(if(compact) 16.dp else 24.dp)) {Column(verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
-        AppStyle.GLASS -> Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(30.dp),emphasis=true).padding(if(compact) 16.dp else 24.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+        AppStyle.GLASS -> Column(Modifier.fillMaxWidth().glassContentSurface(RoundedCornerShape(30.dp)).padding(if(compact) 16.dp else 24.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
 @Composable fun heroTextColor() = if(LocalAppStyle.current==AppStyle.MATERIAL) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
 @Composable fun AppButton(text:String,onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true) {
     when(LocalAppStyle.current) {
-        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.Button(onClick=onClick,modifier=modifier,enabled=enabled,cornerRadius=16.dp,colors=top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColorsPrimary()) {top.yukonga.miuix.kmp.basic.Text(text)}
+        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.TextButton(text=text,onClick=onClick,modifier=modifier,enabled=enabled,colors=top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
         AppStyle.MATERIAL -> Button(onClick=onClick,modifier=modifier.heightIn(min=48.dp),enabled=enabled,shape=RoundedCornerShape(16.dp)) {Text(text)}
         AppStyle.GLASS -> GlassAction(onClick,modifier,enabled,primary=true) {Text(text,fontWeight=FontWeight.SemiBold)}
     }
@@ -157,8 +176,9 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 @Composable fun AppSecondaryButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,content:@Composable RowScope.()->Unit) {
     when(LocalAppStyle.current) {
         AppStyle.MATERIAL -> OutlinedButton(onClick=onClick,modifier=modifier.heightIn(min=48.dp),enabled=enabled,shape=RoundedCornerShape(16.dp),content=content)
-        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.Button(onClick=onClick,modifier=modifier.heightIn(min=48.dp),enabled=enabled,cornerRadius=16.dp) {
-            CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSecondaryVariant) {content()}
+        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.Button(onClick=onClick,modifier=modifier.heightIn(min=48.dp),enabled=enabled) {
+            CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSecondaryVariant,
+                LocalTextStyle provides MiuixTheme.textStyles.button.copy(color=Color.Unspecified)) {content()}
         }
         AppStyle.GLASS -> GlassAction(onClick,modifier,enabled,content=content)
     }
@@ -167,7 +187,8 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
     if(LocalAppStyle.current==AppStyle.MATERIAL) TextButton(onClick=onClick,modifier=modifier,enabled=enabled,content=content)
     else if(LocalAppStyle.current==AppStyle.MIUIX) top.yukonga.miuix.kmp.basic.Button(onClick=onClick,modifier=modifier,enabled=enabled,
         colors=top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color=Color.Transparent,contentColor=MiuixTheme.colorScheme.primary)) {
-        CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.primary) {content()}
+        CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.primary,
+            LocalTextStyle provides MiuixTheme.textStyles.button.copy(color=Color.Unspecified)) {content()}
     } else GlassAction(onClick,modifier,enabled,content=content)
 }
 /** All Glass button variants share Mail's optical and elastic interaction. */
@@ -192,7 +213,7 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 @Composable fun AppField(value:String,onValueChange:(String)->Unit,label:String,modifier:Modifier=Modifier,keyboardOptions:KeyboardOptions=KeyboardOptions.Default,singleLine:Boolean=true,secret:Boolean=false) {
     val transformation=if(secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None
     when(LocalAppStyle.current) {
-        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.TextField(value=value,onValueChange=onValueChange,label=label,cornerRadius=16.dp,modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine)
+        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.TextField(value=value,onValueChange=onValueChange,label=label,modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine)
         AppStyle.MATERIAL -> OutlinedTextField(value=value,onValueChange=onValueChange,label={Text(label)},modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine,shape=RoundedCornerShape(16.dp))
         AppStyle.GLASS -> BasicTextField(value,onValueChange,modifier.fillMaxWidth().heightIn(min=64.dp).glassSurface(RoundedCornerShape(16.dp)).padding(16.dp),
             textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine,cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),

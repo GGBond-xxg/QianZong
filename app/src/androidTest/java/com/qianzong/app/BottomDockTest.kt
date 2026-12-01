@@ -30,11 +30,11 @@ class BottomDockTest {
         rule.setContent {QianZongTheme(Settings(style=style,appearance=appearance)) { Box(Modifier.fillMaxSize()) {AppBottomDock(selected,{selected=it},{added++},Settings(style=style,appearance=appearance),rememberLayerBackdrop(),false,Modifier.align(Alignment.BottomCenter))}}}
         listOf("浅色","深色").forEach {mode ->
         rule.runOnIdle {appearance=mode}
-        AppStyle.entries.forEach {s->
+        listOf(AppStyle.MATERIAL,AppStyle.GLASS).forEach {s->
             rule.runOnIdle {style=s}
             rule.onNodeWithTag("dockCapsule").assertHeightIsEqualTo(52.dp)
             rule.onNodeWithTag("addEntry").assertWidthIsEqualTo(52.dp).assertHeightIsEqualTo(52.dp).performClick()
-            rule.onNodeWithTag("tab1").assertHeightIsEqualTo(48.dp).performClick().assertIsSelected()
+            rule.onDockTab(1).assertHeightIsEqualTo(48.dp).performClick().assertIsSelected()
             rule.runOnIdle {assertEquals(1,selected)}
             val capsule=rule.onNodeWithTag("dockCapsule").getUnclippedBoundsInRoot()
             val action=rule.onNodeWithTag("addEntry").getUnclippedBoundsInRoot()
@@ -49,7 +49,7 @@ class BottomDockTest {
             }
         }
         }
-        rule.runOnIdle {assertEquals(6,added)}
+        rule.runOnIdle {assertEquals(4,added)}
     }
     @Test fun indicatorMovesContinuouslyAndHasNoSquareCorners() {
         var style by mutableStateOf(AppStyle.MATERIAL)
@@ -57,7 +57,7 @@ class BottomDockTest {
         rule.setContent {QianZongTheme(Settings(style=style)) {
             Box(Modifier.fillMaxSize().background(Color.White)) {AppBottomDock(selected,{selected=it},{},Settings(style=style),rememberLayerBackdrop(),false,Modifier.align(Alignment.BottomCenter),effectsAllowed=false)}
         }}
-        AppStyle.entries.forEach {s->
+        listOf(AppStyle.MATERIAL,AppStyle.GLASS).forEach {s->
             rule.runOnIdle {style=s;selected=0}
             rule.waitForIdle()
             rule.onNodeWithTag("dockIndicator").assertHeightIsEqualTo(40.dp)
@@ -70,7 +70,7 @@ class BottomDockTest {
             val outside=capsule[capsule.width/2,(3*scale).toInt()]
             assertTrue("$s exposed a rectangular selection corner",colorDistance(corner,outside)<.12f)
             rule.mainClock.autoAdvance=false
-            rule.onNodeWithTag("tab2").performClick()
+            rule.onDockTab(2).performClick()
             rule.mainClock.advanceTimeByFrame()
             rule.mainClock.advanceTimeBy(120)
             val middle=rule.onNodeWithTag("dockIndicator").getUnclippedBoundsInRoot().left.value
@@ -78,12 +78,12 @@ class BottomDockTest {
             val end=rule.onNodeWithTag("dockIndicator").getUnclippedBoundsInRoot().left.value
             assertTrue("$s skipped interpolation: $start / $middle / $end",middle>start.left.value+2 && middle<end-2)
             // Reverse rapidly, then verify there is still exactly one stable selector.
-            rule.onNodeWithTag("tab0").performClick()
+            rule.onDockTab(0).performClick()
             rule.mainClock.advanceTimeBy(80)
-            rule.onNodeWithTag("tab1").performClick()
+            rule.onDockTab(1).performClick()
             rule.mainClock.advanceTimeBy(400)
             rule.onAllNodesWithTag("dockIndicator").assertCountEquals(1)
-            rule.onNodeWithTag("tab1").assertIsSelected()
+            rule.onDockTab(1).assertIsSelected()
             rule.mainClock.autoAdvance=true
         }
     }

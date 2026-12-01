@@ -94,6 +94,10 @@ object BottomDockDefaults {
     return if(motionEnabled) corner.value.dp else BottomDockDefaults.SplitInnerCorner
 }
 @Composable fun AppBottomDock(selected: Int,onSelect: (Int)->Unit,onAdd: ()->Unit,settings: Settings,backdrop: Backdrop,hidden:Boolean,modifier:Modifier=Modifier,effectsAllowed:Boolean=true) {
+    if(settings.style==AppStyle.MIUIX) {
+        MiuixBottomDock(selected,onSelect,onAdd,hidden,modifier)
+        return
+    }
     val tr=LocalStrings.current
     val d=BottomDockDefaults
     val inset=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

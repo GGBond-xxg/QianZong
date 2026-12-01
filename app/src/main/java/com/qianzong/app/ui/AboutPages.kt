@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -135,7 +136,8 @@ val sponsorshipWallets=listOf(
 @Composable private fun AboutShell(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     PredictivePage(false,false,onClose) {close->ThemeCanvas(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(LocalAppStyle.current==AppStyle.MIUIX) MiuixPageHeader(title,close,backTag="aboutBack")
+            else Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
                 AppIconButton(close,modifier=Modifier.testTag("aboutBack")) {Icon(Icons.AutoMirrored.Outlined.ArrowBack,LocalStrings.current("close"))}
                 Text(title,Modifier.padding(start=6.dp),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
             }
@@ -152,6 +154,15 @@ val sponsorshipWallets=listOf(
     }
 }
 @Composable private fun AboutRow(title:String,subtitle:String,icon:ImageVector,tag:String,badge:Boolean=false,onClick:()->Unit) {
+    if(LocalAppStyle.current==AppStyle.MIUIX) {
+        top.yukonga.miuix.kmp.preference.ArrowPreference(title=title,summary=subtitle,onClick=onClick,
+            modifier=Modifier.testTag(tag),insideMargin=PaddingValues(vertical=12.dp),
+            startAction={Box {
+                Icon(icon,null,Modifier.size(28.dp),tint=MaterialTheme.colorScheme.onSurface)
+                if(badge) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(MaterialTheme.colorScheme.error,CircleShape))
+            }},endActions={if(tag=="about_version"&&subtitle==LocalStrings.current("update_checking")) AppLoadingIndicator()})
+        return
+    }
     Row(Modifier.fillMaxWidth().clickable(onClick=onClick).testTag(tag).padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
         Box {
             Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.secondaryContainer,RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(24.dp),MaterialTheme.colorScheme.onSecondaryContainer)}

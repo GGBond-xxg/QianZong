@@ -8,12 +8,13 @@ plugins {
 android {
     namespace = "com.qianzong.app"
     compileSdk = 37
+    compileSdkMinor = 2
     defaultConfig {
         applicationId = "com.qianzong.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 29
-        versionName = "1.0.1"
+        versionCode = 30
+        versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -40,21 +41,26 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
-    implementation("org.jetbrains.compose.ui:ui:1.12.0")
-    implementation("org.jetbrains.compose.foundation:foundation:1.12.0")
+    implementation("org.jetbrains.compose.ui:ui:1.13.0-rc01")
+    implementation("org.jetbrains.compose.foundation:foundation:1.13.0-rc01")
     implementation("org.jetbrains.compose.material3:material3:1.12.0-alpha03")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    implementation("com.materialkolor:material-kolor:3.0.1")
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
-    // Backdrop is vendored verbatim from the user-authorized BondMail reference.
+    // Match the color-utilities engine used by MIUIX to avoid binary API conflicts.
+    implementation("com.materialkolor:material-kolor-material3:6.0.0")
+    val miuixVersion = "0.9.5-rc03"
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:$miuixVersion")
+    // Backdrop is vendored from the BondMail reference; compatibility edits are in THIRD_PARTY_NOTICES.
     implementation("io.coil-kt:coil-compose:2.7.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     // Android 17 removed InputManager.getInstance used by older Espresso versions.
     androidTestImplementation("androidx.test.espresso:espresso-core:3.8.0-alpha04")
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.12.0")
-    debugImplementation("androidx.compose.ui:ui-test-manifest:1.12.0")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.13.0-rc01")
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.13.0-rc01")
 }
 val buildRust by tasks.registering(Exec::class) {
     workingDir(rootDir)

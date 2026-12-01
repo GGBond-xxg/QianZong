@@ -30,6 +30,13 @@ import androidx.compose.ui.unit.dp
     var pending by remember {mutableStateOf<Pair<T,Boolean>?>(null)}
     val arrow by animateFloatAsState(if(open) 180f else 0f,tween(180),label="settingArrow")
     LaunchedEffect(pending) {pending?.let {withFrameNanos {};onSelect(it.first);pending=null}}
+    if(LocalAppStyle.current==AppStyle.MIUIX) {
+        top.yukonga.miuix.kmp.preference.WindowDropdownPreference(
+            title=title,items=options.map {tr.label(it.second)},selectedIndex=options.indexOfFirst {it.first==selected}.coerceAtLeast(0),
+            enabled=enabled,modifier=Modifier.fillMaxWidth().testTag(tag),
+            onSelectedIndexChange={index->options.getOrNull(index)?.first?.let {if(it!=selected) pending=it to true}})
+        return
+    }
     Row(Modifier.fillMaxWidth().heightIn(min=64.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(title,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
         Box(Modifier.weight(1.35f)) {

@@ -29,7 +29,9 @@ class InteractionRegressionTest {
         rule.setContent {QianZongTheme(Settings(style=style)) {Box(Modifier.fillMaxSize()) {
             AppBottomDock(0,{},{},Settings(style=style),rememberLayerBackdrop(),false,Modifier.align(Alignment.BottomCenter),false)
         }}}
-        AppStyle.entries.forEach {theme->
+        // This is the app-owned Glass press animation. MIUIX owns its native gestures;
+        // Material's split-half feedback is covered by BottomDockTest.
+        listOf(AppStyle.GLASS).forEach {theme->
             rule.runOnIdle {style=theme}
             val selected=rule.onNodeWithTag("dockIndicator").getUnclippedBoundsInRoot()
             val feedback=rule.onNodeWithTag("dockPress0",useUnmergedTree=true).getUnclippedBoundsInRoot()
@@ -37,9 +39,9 @@ class InteractionRegressionTest {
             assertEquals(2f,selected.left.value-feedback.left.value,.4f)
             assertEquals(2f,selected.top.value-feedback.top.value,.4f)
             rule.mainClock.autoAdvance=false
-            rule.onNodeWithTag("tab0").performTouchInput {down(center)}
+            rule.onDockTab(0).performTouchInput {down(center)}
             rule.mainClock.advanceTimeBy(32)
-            rule.onNodeWithTag("tab0").performTouchInput {up()}
+            rule.onDockTab(0).performTouchInput {up()}
             rule.mainClock.advanceTimeBy(48)
             assertTrue("$theme quick press disappeared",value("dockPress0")>.4f)
             rule.mainClock.advanceTimeBy(100)

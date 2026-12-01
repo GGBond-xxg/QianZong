@@ -18,10 +18,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -48,8 +51,10 @@ import java.time.*
 @Composable fun AppIconButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,content:@Composable ()->Unit) {
     when(LocalAppStyle.current) {
         AppStyle.MATERIAL -> IconButton(onClick,modifier,enabled,content=content)
-        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.Button(onClick=onClick,modifier=modifier.size(48.dp),enabled=enabled,
-            minWidth=48.dp,minHeight=48.dp,insideMargin=PaddingValues(0.dp),cornerRadius=16.dp) {content()}
+        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.IconButton(onClick=onClick,
+            modifier=modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).alpha(if(enabled) 1f else .38f)
+                .semantics(mergeDescendants=true) {role=Role.Button;if(!enabled) disabled()},
+            enabled=enabled,content=content)
         AppStyle.GLASS -> GlassAction(onClick,modifier.size(48.dp),enabled,contentPadding=PaddingValues(0.dp),shape=CircleShape) {content()}
     }
 }
@@ -59,7 +64,6 @@ import java.time.*
     when(LocalAppStyle.current) {
         AppStyle.MATERIAL -> FilterChip(selected,onClick,shape=RoundedCornerShape(16.dp),label={Text(text)},modifier=Modifier.heightIn(min=48.dp))
         AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.Button(onClick=onClick,modifier=Modifier.heightIn(min=48.dp),
-            cornerRadius=16.dp,insideMargin=PaddingValues(horizontal=16.dp,vertical=10.dp),
             colors=if(selected) top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColorsPrimary() else top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors()) {
             top.yukonga.miuix.kmp.basic.Text(text)
         }

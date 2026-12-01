@@ -228,7 +228,7 @@ import java.time.format.DateTimeFormatter
     val categoryTotals=rows.filter {it.income==(kind=="收入")}.groupBy {it.category}.mapValues {NativeCore.total(it.value.map { e->e.baseAmount })}.toList().sortedByDescending {it.second}
     val total=if(kind=="收入") summary.income else summary.expense
     LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        item { Picker(tr("statistics_period"),Period.entries.map {it.label},period.label,{label->periodName=Period.entries.first {it.label==label}.name},tag="statisticsPeriod") }
+        item { Picker(tr("statistics_period"),Period.entries.map {it.label},period.label,{label->periodName=Period.entries.first {it.label==label}.name},tag="statisticsPeriod",quiet=true) }
         item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             AppIconButton(onClick={dateText=movePeriod(date,period,-1).toString()}) {Icon(Icons.Outlined.ChevronLeft,tr("previous_period" ,period.label))}
             AppSecondaryButton(onClick={dateOpen=true},modifier=Modifier.weight(1f).testTag("statisticsDate").semantics {contentDescription="${range.start} — ${range.end.minusDays(1)}"}) {
@@ -337,13 +337,27 @@ import java.time.format.DateTimeFormatter
     }
 }
 @Composable fun Picker(label:String,options:List<String>,selected:String,onSelect:(String)->Unit,enabled:Boolean=true,
-    tag:String="",extraLabel:String?=null,onExtra:(()->Unit)?=null) {
+    tag:String="",extraLabel:String?=null,onExtra:(()->Unit)?=null,quiet:Boolean=false) {
     val tr=LocalStrings.current
+    if(LocalAppStyle.current==AppStyle.MIUIX && extraLabel==null) {
+        top.yukonga.miuix.kmp.basic.Card(Modifier.fillMaxWidth()) {
+            SettingDropdown(label,options.map {it to it},selected,onSelect,enabled,tag)
+        }
+        return
+    }
     var open by remember {mutableStateOf(false)}
     Box {
-        AppSecondaryButton(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag(tag)) {
+        val triggerModifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag(tag)
+        val triggerContent:@Composable RowScope.()->Unit={
             Text("$label  ·  ${tr.label(selected)}",Modifier.weight(1f));Icon(Icons.Outlined.ExpandMore,null)
         }
+        if(quiet && LocalAppStyle.current==AppStyle.GLASS) {
+            Row(triggerModifier.glassContentSurface(RoundedCornerShape(16.dp))
+                .clickable(enabled=enabled,role=androidx.compose.ui.semantics.Role.Button,onClick={open=true})
+                .padding(horizontal=18.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled) 1f else .4f)) {triggerContent()}
+            }
+        } else AppSecondaryButton(onClick={open=true},enabled=enabled,modifier=triggerModifier,content=triggerContent)
         AppOptionsMenu(open,{open=false},options.map {it to tr.label(it)},selected,{open=false;onSelect(it)},extraLabel,onExtra={open=false;onExtra?.invoke()})
     }
 }

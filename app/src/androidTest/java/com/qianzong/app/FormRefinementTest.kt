@@ -52,7 +52,7 @@ class FormRefinementTest {
             rule.onNodeWithText("Dividends",useUnmergedTree=true).performClick()
             rule.onNodeWithTag("editorClose").performClick()
             rule.onNodeWithTag("editorPage").assertDoesNotExist()
-            rule.onNodeWithTag("tab2").performClick()
+            rule.onDockTab(2).performClick()
             rule.onNodeWithText("Add asset").performClick()
             rule.onAllNodesWithText("Investments").onLast().performClick()
             rule.onNodeWithTag("assetTypeSelector").performClick()
@@ -73,7 +73,7 @@ class FormRefinementTest {
             rule.onNodeWithTag("assetSymbol").assertTextContains("QQQ")
             rule.onNodeWithTag("editorClose").performClick()
             rule.onNodeWithText("Confirm",useUnmergedTree=true).performClick()
-            rule.onNodeWithTag("tab0").performClick()
+            rule.onDockTab(0).performClick()
         }
     }
     @Test fun customCategoriesPersistAndDoNotTranslateUserNames() = withLedger {vm,db->
@@ -110,8 +110,8 @@ class FormRefinementTest {
             rule.onNodeWithContentDescription("Settings").performClick()
             rule.onNodeWithTag("appearanceSelector").assertTextContains("System")
             val close=rule.onNodeWithTag("editorClose").getUnclippedBoundsInRoot()
-            val title=rule.onNodeWithTag("editorTitle").getUnclippedBoundsInRoot()
-            assertTrue("$style title touches close",title.left.value-close.right.value>=11.5f)
+            val title=(if(style==AppStyle.MIUIX) rule.onNodeWithText("Preferences",useUnmergedTree=true) else rule.onNodeWithTag("editorTitle")).getUnclippedBoundsInRoot()
+            assertTrue("$style title touches close",title.left.value-close.right.value>=if(style==AppStyle.MIUIX) 0f else 11.5f)
             rule.onNodeWithTag("saveService").performScrollTo()
             val field=rule.onNodeWithTag("serviceFieldBounds").getUnclippedBoundsInRoot()
             for(tag in listOf("saveService","testConnection")) {

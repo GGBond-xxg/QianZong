@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.*
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import com.qianzong.app.data.*
 
 @Composable fun QianZongApp(vm: LedgerViewModel) {
@@ -58,6 +59,8 @@ import com.qianzong.app.data.*
             }
         }
         val backdrop=rememberLayerBackdrop()
+        val miuixBackdrop=if(state.settings.style==AppStyle.MIUIX && effectsAllowed && android.os.Build.VERSION.SDK_INT>=33)
+            top.yukonga.miuix.kmp.blur.rememberLayerBackdrop(backgroundColor=MaterialTheme.colorScheme.background) else null
         val pageState=rememberSaveableStateHolder()
         val scroll=remember(tab) { object:NestedScrollConnection {
             override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset {
@@ -73,9 +76,10 @@ import com.qianzong.app.data.*
         Surface(Modifier.fillMaxSize().then(if(hasEditor) Modifier.clearAndSetSemantics {} else Modifier),color=MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 // The sampling layer never contains the dock or editor window.
-                ThemeCanvas(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+                ThemeCanvas(Modifier.fillMaxSize().layerBackdrop(backdrop).then(if(miuixBackdrop!=null) Modifier.miuixLayerBackdrop(miuixBackdrop) else Modifier)) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    if(state.settings.style==AppStyle.MIUIX) MiuixPageHeader(listOf(tr("ledger_title"),tr("statistics_title"),tr("assets_title"))[tab],onSettings={showSettings=true})
+                    else Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(listOf(tr("ledger_title"),tr("statistics_title"),tr("assets_title"))[tab],style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                         }
@@ -99,7 +103,9 @@ import com.qianzong.app.data.*
                 }
                 }
                 // Single permanent mount: only placement changes on scroll.
-                AppBottomDock(tab,{tab=it},{editorId="new"},state.settings,backdrop,when(tab){0->hiddenLedger;1->hiddenStats;else->hiddenAssets},Modifier.align(Alignment.BottomCenter),effectsAllowed)
+                CompositionLocalProvider(LocalMiuixBackdrop provides miuixBackdrop) {
+                    AppBottomDock(tab,{tab=it},{editorId="new"},state.settings,backdrop,when(tab){0->hiddenLedger;1->hiddenStats;else->hiddenAssets},Modifier.align(Alignment.BottomCenter),effectsAllowed)
+                }
             }
         }
         if(editorId!=null) key(editorId) { EntryEditor(state.entries.find { it.id==editorId },state.settings,vm,onClose={editorId=null}) }

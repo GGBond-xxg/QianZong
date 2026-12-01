@@ -51,7 +51,8 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
         SideEffect {exitHandle?.request=dismiss}
         ThemeCanvas(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
+                if(LocalAppStyle.current==AppStyle.MIUIX) MiuixPageHeader(title,close,busy,"editorClose")
+                else Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
                     AppIconButton(onClick=close,enabled=!busy,modifier=Modifier.testTag("editorClose")) {Icon(Icons.Outlined.Close,tr("close"))}
                     Spacer(Modifier.width(12.dp))
                     Text(title,modifier=Modifier.weight(1f).testTag("editorTitle"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
@@ -344,11 +345,11 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
     }
     EditorWindow(tr("settings_title"),busy,{if(dirty) discard=true else onClose()},dirty,exit) {
         SettingsSection(tr("language_label")) {
-            row {SettingDropdown(tr("language_label"),listOf("zh-CN" to tr("language_simplified"),"zh-TW" to tr("language_traditional"),"en" to "English","system" to "跟随系统"),settings.language,{update(settings.copy(language=it))},!busy,"languageSelector")}
+            nativeRow {SettingDropdown(tr("language_label"),listOf("zh-CN" to tr("language_simplified"),"zh-TW" to tr("language_traditional"),"en" to "English","system" to "跟随系统"),settings.language,{update(settings.copy(language=it))},!busy,"languageSelector")}
         }
         SettingsSection(tr("appearance_label")) {
-            row {SettingDropdown(tr("theme_label"),AppStyle.entries.map {it to it.label},settings.style,{update(settings.copy(style=it))},!busy,"themeSelector")}
-            row {SettingDropdown(tr("appearance_label"),listOf("跟随系统","浅色","深色").map {it to it},settings.appearance,{update(settings.copy(appearance=it))},!busy,"appearanceSelector")}
+            nativeRow {SettingDropdown(tr("theme_label"),AppStyle.entries.map {it to it.label},settings.style,{update(settings.copy(style=it))},!busy,"themeSelector")}
+            nativeRow {SettingDropdown(tr("appearance_label"),listOf("跟随系统","浅色","深色").map {it to it},settings.appearance,{update(settings.copy(appearance=it))},!busy,"appearanceSelector")}
             if(settings.style==AppStyle.MATERIAL) {
                 row {Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(tr("dynamic_color"),Modifier.weight(1f))
@@ -384,7 +385,7 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
             }
         }
         SettingsSection(tr("multicurrency")) {
-            row {SettingDropdown(tr("base_currency"),currencies.map {it to it},settings.base,{if(it!=settings.base) {if(state.entries.isEmpty()&&state.assets.isEmpty()) update(settings.copy(base=it)) else pendingBase=it}},!busy&&!state.refreshingAssets,"baseSelector")}
+            nativeRow {SettingDropdown(tr("base_currency"),currencies.map {it to it},settings.base,{if(it!=settings.base) {if(state.entries.isEmpty()&&state.assets.isEmpty()) update(settings.copy(base=it)) else pendingBase=it}},!busy&&!state.refreshingAssets,"baseSelector")}
             row {Text(tr("base_revalue_note"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         }
         SettingsSection(tr("quote_service")) {row {Column(Modifier.animateContentSize(tween(280)),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -401,12 +402,16 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
         Column {
         SettingsReveal(serviceDraft.quoteServiceVerified) {
         SettingsSection(tr("automatic_quotes")) {
-            row {Row(verticalAlignment=Alignment.CenterVertically) {
+            if(settings.style==AppStyle.MIUIX) nativeRow {
+                top.yukonga.miuix.kmp.preference.SwitchPreference(checked=settings.refreshOnOpen,
+                    onCheckedChange={update(settings.copy(refreshOnOpen=it))},title=tr("refresh_on_open"),
+                    enabled=!busy,modifier=Modifier.testTag("refreshOnOpenSwitch"))
+            } else row {Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(tr("refresh_on_open"),Modifier.weight(1f))
                 AppSwitch(settings.refreshOnOpen,{update(settings.copy(refreshOnOpen=it))},enabled=!busy,
                     modifier=Modifier.testTag("refreshOnOpenSwitch").semantics {contentDescription=tr("refresh_on_open")})
             }}
-            row {SettingDropdown(tr("refresh_interval"),listOf(0,15,30,60).map {it to if(it==0) tr("refresh_off") else tr("refresh_minutes",it)},settings.refreshMinutes,{update(settings.copy(refreshMinutes=it))},!busy,"refreshIntervalSelector")}
+            nativeRow {SettingDropdown(tr("refresh_interval"),listOf(0,15,30,60).map {it to if(it==0) tr("refresh_off") else tr("refresh_minutes",it)},settings.refreshMinutes,{update(settings.copy(refreshMinutes=it))},!busy,"refreshIntervalSelector")}
             row {Column {
                 Text(tr("automatic_quotes_note"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(settings.refreshMinutes>0) Text(tr("refresh_budget",AutoQuotePolicy.requestsPerRefresh(state.assets,settings.base),AutoQuotePolicy.intervalMinutes(settings,state.assets)),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -414,7 +419,11 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
         }
         }
         Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        AppCard(modifier=Modifier.testTag("openAbout"),onClick=if(busy) null else onAbout) {
+        if(settings.style==AppStyle.MIUIX) top.yukonga.miuix.kmp.basic.Card(Modifier.fillMaxWidth()) {
+            top.yukonga.miuix.kmp.preference.ArrowPreference(title=tr("about"),
+                endActions={top.yukonga.miuix.kmp.basic.Text("V${com.qianzong.app.BuildConfig.VERSION_NAME}")},
+                enabled=!busy,onClick=onAbout,modifier=Modifier.testTag("openAbout"))
+        } else AppCard(modifier=Modifier.testTag("openAbout"),onClick=if(busy) null else onAbout) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text(tr("about"),Modifier.weight(1f));Text("V${com.qianzong.app.BuildConfig.VERSION_NAME}",style=MaterialTheme.typography.bodySmall)
                 Icon(Icons.Outlined.ChevronRight,null,Modifier.padding(start=8.dp))

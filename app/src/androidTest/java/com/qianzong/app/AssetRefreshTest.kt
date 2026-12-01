@@ -128,7 +128,7 @@ class AssetRefreshTest {
         try {
             rule.setContent {QianZongApp(vm)}
             rule.waitUntil(5000) {!vm.state.value.loading}
-            rule.onNodeWithTag("tab2").performClick()
+            rule.onDockTab(2).performClick()
             AppStyle.entries.forEach {style ->
                 runBlocking {vm.settings(vm.state.value.settings.copy(style=style))}
                 rule.waitForIdle()

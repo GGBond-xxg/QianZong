@@ -28,7 +28,7 @@ class CashLoanUiTest {
         try {
             rule.setContent {QianZongApp(vm)}
             rule.waitUntil(5000) {!vm.state.value.loading}
-            rule.onNodeWithTag("tab2").performClick()
+            rule.onDockTab(2).performClick()
             rule.onNodeWithText("添加资产").performClick()
             rule.onNodeWithText("现金资产").performClick()
             rule.onNodeWithTag("assetName").performTextInput("银行卡")
@@ -44,7 +44,7 @@ class CashLoanUiTest {
                 rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("holding-VXUS"))
                 snapshot("${style.name}-holdings")
                 rule.onNode(hasScrollToIndexAction()).performTouchInput {swipeDown()}
-                rule.onNodeWithTag("tab0").assertIsDisplayed().performClick()
+                rule.onDockTab(0).assertIsDisplayed().performClick()
                 rule.onNodeWithContentDescription("记一笔").performClick()
                 rule.onNodeWithTag("cashAccountSelector").performScrollTo().performClick()
                 rule.onNodeWithText("银行卡 · CNY ${decimal(vm.state.value.assets.first {it.id==cashId}.amount,2)}",useUnmergedTree=true).performClick()
@@ -58,13 +58,13 @@ class CashLoanUiTest {
                 rule.onNodeWithContentDescription("设置").performClick()
                 snapshot("${style.name}-settings")
                 rule.onNodeWithContentDescription("关闭").performClick()
-                rule.onNodeWithTag("tab1").performClick()
+                rule.onDockTab(1).performClick()
                 rule.onNodeWithText("收入").performScrollTo().performClick()
                 rule.onNodeWithText("支出").performClick()
                 rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("100.0%"))
                 snapshot("${style.name}-statistics")
                 rule.onNode(hasScrollToIndexAction()).performTouchInput {swipeDown()}
-                rule.onNodeWithTag("tab2").assertIsDisplayed().performClick()
+                rule.onDockTab(2).assertIsDisplayed().performClick()
             }
             runBlocking {vm.settings(vm.state.value.settings.copy(style=AppStyle.MATERIAL))}
             rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("addLoan"))

@@ -35,7 +35,7 @@ class InvestmentTradeUiTest {
             rule.waitUntil(5000) {!vm.state.value.loading}
             AppStyle.entries.forEachIndexed {index,style ->
                 runBlocking {vm.settings(vm.state.value.settings.copy(style=style))}
-                rule.onNodeWithTag("tab2").performClick()
+                rule.onDockTab(2).performClick()
                 rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("holding-gold"))
                 rule.onNodeWithText("资产 / 数量").assertDoesNotExist()
                 rule.onNodeWithText("数量 —").assertDoesNotExist()
@@ -45,7 +45,7 @@ class InvestmentTradeUiTest {
                 // Return to the top to show the dock if scrolling hid it.
                 rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
                 rule.onNode(hasScrollToIndexAction()).performTouchInput {swipeDown()}
-                rule.onNodeWithTag("tab0").assertIsDisplayed().performClick()
+                rule.onDockTab(0).assertIsDisplayed().performClick()
                 rule.onNodeWithTag("addEntry").assertIsDisplayed().performClick()
                 choose("categorySelector","理财买入")
                 choose("tradeAssetSelector","新增理财资产")
