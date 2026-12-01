@@ -250,10 +250,11 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
         }
         if(kind==AssetKind.CASH) Text(tr("cash_asset_note"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(kind==AssetKind.INVESTMENT) Picker(tr("asset_type"),assetCategories,category,{if(category!=it) price="";category=it;quoteInfo="";market="";if(original==null && amount.isBlank() && price.isBlank() && quantity.isBlank()) {calculated=it!="其他资产";currency=if(it=="A股") "CNY" else if(it=="美股") "USD" else currency;rate=""}},tag="assetTypeSelector")
-        if(category=="其他资产") AppField(name,{name=it.take(80)},tr(if(kind==AssetKind.CASH) "cash_account_name" else "asset_name"),Modifier.testTag("assetName"))
+        if(category=="其他资产") AppField(name,{name=it.take(80)},tr(if(kind==AssetKind.CASH) "cash_account_name" else "asset_name"),Modifier.testTag("assetName"),supportingText=tr(if(kind==AssetKind.CASH) "cash_account_name_hint" else "asset_name_hint"))
         Picker(tr(if(kind==AssetKind.CASH) "cash_account_currency" else "valuation_currency"),currencies,currency,{currency=it;rate="";quoteInfo="";if(category!="其他资产") price=""},tag="assetCurrency")
         if(category!="其他资产") AppCard {
-            AppField(symbol,{symbol=it.take(80);quoteInfo="";market="";price=""},when(category) {"美股"->tr("stock_symbol");"A股"->tr("cn_stock_symbol");"虚拟货币"->tr("crypto_symbol");"贵金属"->tr("metal_symbol");else->tr("forex_symbol")},Modifier.testTag("assetSymbol"))
+            val symbolKey=when(category) {"美股"->"stock_symbol";"A股"->"cn_stock_symbol";"虚拟货币"->"crypto_symbol";"贵金属"->"metal_symbol";else->"forex_symbol"}
+            AppField(symbol,{symbol=it.take(80);quoteInfo="";market="";price=""},tr(symbolKey),Modifier.testTag("assetSymbol"),supportingText=tr(symbolKey+"_hint"))
             if(category=="贵金属") Choices(listOf("克","金衡盎司"),if(metalUnit=="gram") "克" else "金衡盎司",{metalUnit=if(it=="克") "gram" else "troy_ounce";quoteInfo="";price=""})
             AppSecondaryButton(onClick={
                 val requestCategory=category;val requestSymbol=symbol;val requestCurrency=currency;val requestUnit=metalUnit
@@ -270,8 +271,8 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
         }
         if(kind==AssetKind.INVESTMENT) FullWidthChoices(listOf("直接填总价值","数量 × 单价").map {it to tr.label(it)},if(calculated) "数量 × 单价" else "直接填总价值") {calculated=it=="数量 × 单价"}
         if(calculated) {
-            AppField(quantity,{quantity=it},tr("asset_quantity"),Modifier.testTag("assetQuantity"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
-            AppField(price,{price=it;quoteInfo=""},tr("asset_price" ,currency),Modifier.testTag("assetPrice"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+            AppField(quantity,{quantity=it},tr("asset_quantity"),Modifier.testTag("assetQuantity"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),supportingText=tr("decimal_precision_hint"))
+            AppField(price,{price=it;quoteInfo=""},tr("asset_price" ,currency),Modifier.testTag("assetPrice"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),supportingText=tr("decimal_precision_hint"))
         } else AppField(amount,{amount=it},tr(if(kind==AssetKind.CASH) "cash_account_balance" else "asset_total",currency),Modifier.testTag("assetAmount"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         if(currency!=settings.base) {
             AppField(rate,{rate=it},tr("manual_rate" ,currency,settings.base),Modifier.testTag("assetRate"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))

@@ -69,10 +69,13 @@ internal const val NEW_TRADE_CASH="new-cash"
             form.category=it;form.price="";form.symbol="";form.market="";form.fx=""
             if(it=="美股" || it=="A股") {form.currency=if(it=="A股") "CNY" else "USD";onSelectedCurrency(form.currency)}
         },tag="tradeTypeSelector")
-        if(form.category=="其他资产") AppField(form.name,{form.name=it.take(80)},tr("trade_asset_name"),Modifier.testTag("tradeName"))
-        else AppField(form.symbol,{form.symbol=it.take(80);form.price="";form.market=""},tr(when(form.category) {
+        if(form.category=="其他资产") AppField(form.name,{form.name=it.take(80)},tr("trade_asset_name"),Modifier.testTag("tradeName"),supportingText=tr("trade_asset_name_hint"))
+        else {
+        val symbolKey=when(form.category) {
             "A股"->"cn_stock_symbol";"虚拟货币"->"crypto_symbol";"贵金属"->"metal_symbol";"外汇"->"forex_symbol";else->"stock_symbol"
-        }),Modifier.testTag("tradeSymbol"))
+        }
+        AppField(form.symbol,{form.symbol=it.take(80);form.price="";form.market=""},tr(symbolKey),Modifier.testTag("tradeSymbol"),supportingText=tr(symbolKey+"_hint"))
+        }
         Picker(tr("valuation_currency"),currencies,form.currency,{form.currency=it;form.price="";form.fx="";onSelectedCurrency(it)},tag="tradeCurrency")
         if(form.category=="贵金属") Choices(listOf("克","金衡盎司"),if(form.metalUnit=="gram") "克" else "金衡盎司") {
             form.metalUnit=if(it=="克") "gram" else "troy_ounce";form.price=""

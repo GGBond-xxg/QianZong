@@ -16,6 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -95,11 +99,28 @@ class SettingsRows {
     } else AppCard {rows.forEach {it.second()}}
 }
 @Composable fun FullWidthChoices(options:List<Pair<String,String>>,selected:String,onSelect:(String)->Unit) {
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        options.forEach { (value,label) ->
-            val modifier=Modifier.weight(1f).semantics {this.selected=value==selected}
+    val style=LocalAppStyle.current
+    val textStyle=when(style) {
+        AppStyle.MIUIX->top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.button
+        AppStyle.MATERIAL->MaterialTheme.typography.labelLarge
+        AppStyle.GLASS->MaterialTheme.typography.bodyLarge
+    }.copy(fontWeight=FontWeight.SemiBold)
+    val measurer=rememberTextMeasurer()
+    val density=LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Keep readable type at large font scales: stack choices before labels wrap in narrow halves.
+        val padding=when(style) {AppStyle.MATERIAL->48.dp;AppStyle.MIUIX->32.dp;AppStyle.GLASS->36.dp}
+        val available=with(density) {((maxWidth-8.dp*(options.size-1))/options.size.coerceAtLeast(1)-padding).toPx()}
+        val stacked=options.any {measurer.measure(it.second,textStyle,softWrap=false).size.width>available}
+        val button:@Composable (Pair<String,String>,Modifier)->Unit={ (value,label),base ->
+            val modifier=base.semantics {this.selected=value==selected}
             if(value==selected) AppButton(label,{onSelect(value)},modifier)
-            else AppSecondaryButton({onSelect(value)},modifier) {Text(label)}
+            else AppSecondaryButton({onSelect(value)},modifier) {Text(label,textAlign=TextAlign.Center)}
+        }
+        if(stacked) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            options.forEach {button(it,Modifier.fillMaxWidth())}
+        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            options.forEach {button(it,Modifier.weight(1f).fillMaxHeight())}
         }
     }
 }

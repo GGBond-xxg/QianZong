@@ -58,7 +58,7 @@ class FormRefinementTest {
             rule.onNodeWithTag("assetTypeSelector").performClick()
             rule.onNodeWithText("A-shares",useUnmergedTree=true).performClick()
             rule.onNodeWithText("Valuation currency  ·  CNY").assertExists()
-            rule.onNodeWithText("Quantity × price",useUnmergedTree=true).performScrollTo().performClick()
+            rule.onNodeWithText("Qty × price",useUnmergedTree=true).performScrollTo().performClick()
             rule.onNodeWithTag("assetSymbol").performScrollTo()
             snapshot("${style.name}-asset")
             rule.onNodeWithTag("editorClose").performClick()
