@@ -38,3 +38,5 @@ Compose 1.13 compatibility changes in the vendored Backdrop core replace `asFram
 The MIUIX upgrade migrates the Material theme adapter to material-kolor-material3 6.0.0, matching MIUIX's color-utilities engine. SPEC_2021 remains explicit to preserve the existing TonalSpot color specification.
 
 The 0.9.5-rc03 integration uses the official ui, glass, preference and icons-symbol modules. The native dock/backdrop setup, preference grouping and typography bridge follow the user-authorized local BondMail MIUIX adapters; QianZong retains its own destinations, labels and business state. Official GlassNavigationBar owns its gestures and accessibility. Android versions below API 33 use the official FloatingNavigationBar without shader effects.
+
+Version 1.0.3 adapts BondMail's MainTabContent retained-viewport pattern for MIUIX and Glass. QianZong adds its own idle-scroll scheduling, active-page back handling, RTL direction, unchanged Glass fade timings and motion tests. MIUIX uses an app-owned whole-dock slide instead of the library's scale/fade visibility effect. Navigation icons retain native accessibility descriptions without visible captions.

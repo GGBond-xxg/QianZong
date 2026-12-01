@@ -2,11 +2,14 @@ package com.qianzong.app.ui
 
 import android.os.Build
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -29,33 +32,36 @@ internal object MiuixAppIcons {
 @Composable internal fun MiuixBottomDock(selected:Int,onSelect:(Int)->Unit,onAdd:()->Unit,hidden:Boolean,modifier:Modifier=Modifier) {
     val tr=LocalStrings.current
     val labels=listOf(tr("nav_ledger"),tr("nav_statistics"),tr("nav_assets"))
-    val items=remember(labels) { labels.mapIndexed { index,label -> GlassNavigationItem(MiuixAppIcons.destinations[index],label,label) } }
+    val items=remember(labels) { labels.mapIndexed { index,label -> GlassNavigationItem(MiuixAppIcons.destinations[index],contentDescription=label) } }
     val backdrop=LocalMiuixBackdrop.current
-    val container=modifier.widthIn(max=600.dp).fillMaxWidth().testTag("bottomDock")
+    val inset=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val offset=animateDpAsState(if(hidden) BottomDockDefaults.HiddenDistance+inset else 0.dp,
+        tween(if(LocalMotionEnabled.current) 220 else 0),label="miuixDockOffset")
+    val container=modifier.widthIn(max=600.dp).fillMaxWidth().offset {IntOffset(0,offset.value.roundToPx())}
+        .testTag("bottomDock").then(if(hidden) Modifier.clearAndSetSemantics {} else Modifier)
     Box(container) {
         if(Build.VERSION.SDK_INT>=33) {
-            GlassNavigationBar(items=items,selectedIndex=selected,onSelect=onSelect,backdrop=backdrop,
-                visible=!hidden,modifier=Modifier.fillMaxWidth().padding(horizontal=24.dp).testTag("miuixNavigation"),
+            GlassNavigationBar(items=items,selectedIndex=selected,onSelect={if(!hidden) onSelect(it)},backdrop=backdrop,
+                modifier=Modifier.fillMaxWidth().padding(horizontal=24.dp).testTag("miuixNavigation"),
                 trailingAction={
-                    GlassFloatingActionButton(onClick=onAdd,backdrop=backdrop,size=GlassNavigationBarDefaults.Height,
+                    GlassFloatingActionButton(onClick={if(!hidden) onAdd()},backdrop=backdrop,size=GlassNavigationBarDefaults.Height,
                         modifier=Modifier.testTag("addEntry")) {
                         Icon(MiuixAppIcons.add,tr("add_entry"),tint=MiuixTheme.colorScheme.onPrimary)
                     }
                 })
         } else {
-            val offset by animateDpAsState(if(hidden) BottomDockDefaults.HiddenDistance else 0.dp,label="miuixDockOffset")
-            Row(Modifier.fillMaxWidth().offset(y=offset).navigationBarsPadding().padding(horizontal=24.dp,vertical=20.dp),
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=24.dp,vertical=20.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f)) {
                     FloatingNavigationBar(defaultWindowInsetsPadding=false,modifier=Modifier.fillMaxWidth().testTag("miuixNavigation")) {
                         Row {
                             labels.forEachIndexed { index,label ->
-                                FloatingNavigationBarItem(selected==index,{onSelect(index)},MiuixAppIcons.destinations[index],label,Modifier.weight(1f).testTag("tab$index"))
+                                FloatingNavigationBarItem(selected==index,{if(!hidden) onSelect(index)},MiuixAppIcons.destinations[index],label,Modifier.weight(1f).testTag("tab$index"))
                             }
                         }
                     }
                 }
-                FloatingActionButton(onClick=onAdd,modifier=Modifier.testTag("addEntry")) {Icon(MiuixAppIcons.add,tr("add_entry"))}
+                FloatingActionButton(onClick={if(!hidden) onAdd()},modifier=Modifier.testTag("addEntry")) {Icon(MiuixAppIcons.add,tr("add_entry"))}
             }
         }
     }

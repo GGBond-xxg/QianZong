@@ -37,7 +37,8 @@ class MiuixNavigationTest {
             rule.runOnIdle {dark=mode}
             rule.onNodeWithTag("miuixNavigation").assertIsDisplayed()
             for(index in 0..2) {
-                rule.onDockTab(index).assert(hasText(listOf("账本","统计","资产")[index]))
+                val label=listOf("账本","统计","资产")[index]
+                rule.onDockTab(index).assert(hasContentDescription(label)).assert(hasText(label).not())
                     .performClick().assertIsSelected()
                 rule.runOnIdle {assertEquals(index,selected)}
             }
@@ -49,6 +50,34 @@ class MiuixNavigationTest {
             rule.onDockTab(0).assertIsSelected()
         }
         rule.runOnIdle {assertEquals(2,added)}
+    }
+
+    @Test fun hiddenDockSlidesDownWithoutShrinkingAndCanReverseMidway() {
+        var hidden by mutableStateOf(false)
+        rule.setContent {QianZongTheme(Settings(style=AppStyle.MIUIX)) {
+            Box(Modifier.fillMaxSize()) {
+                AppBottomDock(0,{},{},Settings(style=AppStyle.MIUIX),rememberLayerBackdrop(),hidden,Modifier.align(Alignment.BottomCenter))
+            }
+        }}
+        val start=rule.onNodeWithTag("bottomDock").getUnclippedBoundsInRoot()
+        val screen=rule.onRoot().getUnclippedBoundsInRoot()
+        rule.mainClock.autoAdvance=false
+        rule.runOnIdle {hidden=true}
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(80)
+        val middle=rule.onNodeWithTag("bottomDock").getUnclippedBoundsInRoot()
+        assertTrue(middle.top>start.top)
+        assertEquals((start.right-start.left).value,(middle.right-middle.left).value,.1f)
+        assertEquals((start.bottom-start.top).value,(middle.bottom-middle.top).value,.1f)
+        rule.onAllNodes(hasContentDescription("账本")).assertCountEquals(0)
+        rule.runOnIdle {hidden=false}
+        rule.mainClock.advanceTimeBy(300)
+        assertEquals(start.top.value,rule.onNodeWithTag("bottomDock").getUnclippedBoundsInRoot().top.value,.1f)
+        rule.onDockTab(0).assertIsDisplayed()
+        rule.runOnIdle {hidden=true}
+        rule.mainClock.advanceTimeBy(350)
+        assertTrue(rule.onNodeWithTag("bottomDock").getUnclippedBoundsInRoot().top>=screen.bottom)
+        rule.mainClock.autoAdvance=true
     }
 
     @Test fun nativePreferencesCanChangeLanguageAppearanceAndThemeInPlace() {

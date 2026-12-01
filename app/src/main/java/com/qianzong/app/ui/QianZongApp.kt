@@ -3,11 +3,6 @@ package com.qianzong.app.ui
 import android.content.Context
 import android.os.PowerManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -62,8 +57,10 @@ import com.qianzong.app.data.*
         val miuixBackdrop=if(state.settings.style==AppStyle.MIUIX && effectsAllowed && android.os.Build.VERSION.SDK_INT>=33)
             top.yukonga.miuix.kmp.blur.rememberLayerBackdrop(backgroundColor=MaterialTheme.colorScheme.background) else null
         val pageState=rememberSaveableStateHolder()
+        val scrollActivity=remember {PageScrollActivity()}
         val scroll=remember(tab) { object:NestedScrollConnection {
             override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset {
+                if(available.y!=0f) scrollActivity.onScroll()
                 if(source==NestedScrollSource.UserInput && kotlin.math.abs(available.y)>2f) {
                     val hide=available.y<0
                     when(tab) { 0->hiddenLedger=hide; 1->hiddenStats=hide; else->hiddenAssets=hide }
@@ -76,7 +73,8 @@ import com.qianzong.app.data.*
         Surface(Modifier.fillMaxSize().then(if(hasEditor) Modifier.clearAndSetSemantics {} else Modifier),color=MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 // The sampling layer never contains the dock or editor window.
-                ThemeCanvas(Modifier.fillMaxSize().layerBackdrop(backdrop).then(if(miuixBackdrop!=null) Modifier.miuixLayerBackdrop(miuixBackdrop) else Modifier)) {
+                ThemeCanvas(Modifier.fillMaxSize().then(if(state.settings.style==AppStyle.GLASS) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .then(if(miuixBackdrop!=null) Modifier.miuixLayerBackdrop(miuixBackdrop) else Modifier)) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     if(state.settings.style==AppStyle.MIUIX) MiuixPageHeader(listOf(tr("ledger_title"),tr("statistics_title"),tr("assets_title"))[tab],onSettings={showSettings=true})
                     else Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -89,7 +87,7 @@ import com.qianzong.app.data.*
                         state.loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { AppLoadingIndicator() }
                         state.error!=null -> Column(Modifier.padding(24.dp)) { Text(tr.error(state.error!!)); AppButton(tr("retry"),vm::reload) }
                         else -> Box(Modifier.fillMaxSize().nestedScroll(scroll)) {
-                            AnimatedContent(tab,transitionSpec={fadeIn(tween(180,45)) togetherWith fadeOut(tween(90))},label="pageTransition") {page ->
+                            MainTabContent(tab,state.settings.style,LocalMotionEnabled.current,scrollActivity,warmupEnabled=!hasEditor&&!showAbout) {page ->
                             pageState.SaveableStateProvider(page) {
                             when(page) {
                                 0 -> LedgerScreen(state,onEdit={editorId=it.id},onAdd={editorId="new"},onDelete=vm::deleteEntries)
@@ -104,7 +102,12 @@ import com.qianzong.app.data.*
                 }
                 // Single permanent mount: only placement changes on scroll.
                 CompositionLocalProvider(LocalMiuixBackdrop provides miuixBackdrop) {
-                    AppBottomDock(tab,{tab=it},{editorId="new"},state.settings,backdrop,when(tab){0->hiddenLedger;1->hiddenStats;else->hiddenAssets},Modifier.align(Alignment.BottomCenter),effectsAllowed)
+                    AppBottomDock(tab,{target->
+                        if(tab!=target) {
+                            tab=target
+                            when(target) {0->hiddenLedger=false;1->hiddenStats=false;else->hiddenAssets=false}
+                        }
+                    },{editorId="new"},state.settings,backdrop,when(tab){0->hiddenLedger;1->hiddenStats;else->hiddenAssets},Modifier.align(Alignment.BottomCenter),effectsAllowed)
                 }
             }
         }

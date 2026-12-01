@@ -85,7 +85,7 @@ import java.time.format.DateTimeFormatter
     var deleteError by remember {mutableStateOf<String?>(null)}
     val scope=rememberCoroutineScope()
     val material=LocalAppStyle.current==AppStyle.MATERIAL
-    BackHandler(selectionMode && !confirmDelete && !deleting) {selectedIds=emptyList();selectionMode=false;deleteError=null}
+    BackHandler(LocalMainPageActive.current && selectionMode && !confirmDelete && !deleting) {selectedIds=emptyList();selectionMode=false;deleteError=null}
     val start=runCatching { LocalDate.parse(from) }.getOrNull()
     val end=runCatching { LocalDate.parse(until) }.getOrNull()
     val dateError = (from.isNotBlank() && start==null) || (until.isNotBlank() && end==null) || (start!=null && end!=null && end<start)

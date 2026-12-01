@@ -115,7 +115,7 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
     val dark=MaterialTheme.colorScheme.background.luminance()<.5f
     val background=MaterialTheme.colorScheme.background
     Box(modifier) {
-        Box(Modifier.matchParentSize().layerBackdrop(backdrop).drawWithCache {
+        Box(Modifier.matchParentSize().then(if(glass) Modifier.layerBackdrop(backdrop) else Modifier).drawWithCache {
             val colors=if(dark) listOf(Color(0xFF142541),Color(0xFF29233F),Color(0xFF103B43)) else listOf(Color(0xFFE5EDFF),Color(0xFFF2E9FB),Color(0xFFDAF2F0))
             val gradient=Brush.linearGradient(colors,start=Offset.Zero,end=Offset(size.width,size.height))
             val glow=Brush.radialGradient(listOf(if(dark) Color(0x554E7DCA) else Color(0xAAFFFFFF),Color.Transparent),center=Offset(size.width*.8f,size.height*.28f),radius=size.maxDimension*.45f)
