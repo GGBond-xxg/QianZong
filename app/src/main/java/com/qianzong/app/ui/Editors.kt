@@ -53,10 +53,11 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
             val chrome=rememberPageChromeState()
             val scroll=rememberScrollState()
             ObservePageScroll(scroll,chrome)
-            PageChromeLayout(chrome,Modifier.fillMaxSize().navigationBarsPadding().imePadding(),
+            PageChromeLayout(chrome,Modifier.fillMaxSize().imePadding(),
                 header={AppPageHeader(title,onBack=close,busy=busy,backTag="editorClose",titleTag="editorTitle")}) {
                 Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
                     Column(Modifier.widthIn(max=640.dp).fillMaxWidth().testTag("editorScroll").verticalScroll(scroll)
+                        .navigationBarsPadding()
                         .padding(horizontal=24.dp).padding(top=LocalPageTopPadding.current+8.dp,bottom=32.dp),
                         verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
                 }

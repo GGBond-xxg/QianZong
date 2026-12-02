@@ -2,6 +2,11 @@ package com.qianzong.app
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModelStore
 import androidx.compose.ui.test.*
@@ -20,7 +25,11 @@ class AboutPageUiTest {
     @get:Rule val chain:org.junit.rules.TestRule=org.junit.rules.RuleChain.outerRule(ForegroundActivityRule()).around(rule)
     @Test fun aboutLicensesPrivacyAndSponsorshipWorkInAllThemes() {
         val style=mutableStateOf(AppStyle.MATERIAL)
-        rule.setContent {QianZongTheme(Settings(style=style.value,language="zh-CN",appearance="深色",dynamicColor=false)) {AboutPages(onClose={})}}
+        var navigationInset=0.dp
+        rule.setContent {
+            navigationInset=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            QianZongTheme(Settings(style=style.value,language="zh-CN",appearance="深色",dynamicColor=false)) {AboutPages(onClose={})}
+        }
         AppStyle.entries.forEach {current->
             rule.runOnIdle {style.value=current}
             rule.onNodeWithText("V${BuildConfig.VERSION_NAME}").assertExists()
@@ -33,7 +42,15 @@ class AboutPageUiTest {
             back()
             rule.onNodeWithTag("about_privacy").performScrollTo().performClick()
             rule.onNodeWithText("2026-12-01",substring=true).assertExists()
+            val rootBottom=rule.onRoot().getUnclippedBoundsInRoot().bottom
+            assertEquals("Child page scrolls behind system navigation",rootBottom.value,
+                rule.onNodeWithTag("aboutScroll").getUnclippedBoundsInRoot().bottom.value,1f)
+            rule.onNodeWithText("联系与反馈").performScrollTo().assertIsDisplayed()
+            rule.onNodeWithTag("aboutScroll").performSemanticsAction(SemanticsActions.ScrollBy) {it(0f,10000f)}
+            assertTrue("Last action can scroll above the gesture area",
+                rule.onNodeWithText("联系与反馈").getUnclippedBoundsInRoot().bottom<=rootBottom-navigationInset)
             snapshot("${current.name}-privacy")
+            rule.onNodeWithTag("aboutScroll").performSemanticsAction(SemanticsActions.ScrollBy) {it(0f,-10000f)}
             back()
             rule.onNodeWithTag("about_licenses").performScrollTo().performClick()
             rule.onNodeWithTag("license-MaterialKolor-MIT.txt").performScrollTo().performClick()

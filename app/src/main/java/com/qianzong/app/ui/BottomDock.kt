@@ -62,7 +62,11 @@ object BottomDockDefaults {
     val SplitInnerCorner=4.dp
     val SplitPressedInnerCorner=8.dp
     val BottomSpace: Dp
-        @Composable get() = if(WindowInsets.navigationBars.getBottom(LocalDensity.current)>0) 8.dp else 20.dp
+        @Composable get() = when {
+            WindowInsets.navigationBars.getBottom(LocalDensity.current)==0 -> 20.dp
+            WindowInsets.tappableElement.getBottom(LocalDensity.current)>0 -> 8.dp
+            else -> 2.dp
+        }
     val TopSpace=10.dp
     val Margin=12.dp
     val HiddenDistance=112.dp

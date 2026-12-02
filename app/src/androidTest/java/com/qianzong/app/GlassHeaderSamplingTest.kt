@@ -72,23 +72,40 @@ class GlassHeaderSamplingTest {
 
     @Test fun miuixBackdropFadesIntoContentWithoutFadingTitle() {
         var green by mutableStateOf(false)
-        rule.setContent {QianZongTheme(Settings(style=AppStyle.MIUIX,appearance="深色",dynamicColor=false)) {
+        var dark by mutableStateOf(true)
+        var surface=Color.Unspecified
+        rule.setContent {QianZongTheme(Settings(style=AppStyle.MIUIX,appearance=if(dark) "深色" else "浅色",dynamicColor=false)) {
+            surface=MaterialTheme.colorScheme.background
             ThemeCanvas(Modifier.fillMaxSize()) {
                 PageChromeLayout(rememberPageChromeState(),Modifier.fillMaxSize(),header={AppPageHeader("账本")}) {
                     Canvas(Modifier.fillMaxSize()) {drawRect(if(green) Color.Green else Color.Red)}
                 }
             }
         }}
-        rule.waitForIdle()
-        var p=rule.onNodeWithTag("pageHeader").captureToImage().toPixelMap()
-        val top=p[(p.width*.8f).toInt(),(p.height*.2f).toInt()]
-        val bottom=p[(p.width*.8f).toInt(),(p.height*.97f).toInt()]
-        assertTrue("Lower edge reveals more actual content",bottom.red>top.red+.4f)
-        rule.onNodeWithTag("pageTitle").assertIsDisplayed()
-        rule.runOnIdle {green=true}
-        rule.waitForIdle()
-        p=rule.onNodeWithTag("pageHeader").captureToImage().toPixelMap()
-        val updated=p[(p.width*.8f).toInt(),(p.height*.97f).toInt()]
-        assertTrue("MIUIX backdrop follows content",updated.green>updated.red+.4f)
+        for(mode in listOf(true,false)) {
+            rule.runOnIdle {dark=mode;green=false}
+            rule.waitForIdle()
+            var p=rule.onNodeWithTag("pageHeader").captureToImage().toPixelMap()
+            // Keep the status region solid in both modes and the dark title opaque.
+            for(y in if(mode) listOf(.2f,.8f) else listOf(.2f,.4f)) {
+                val c=p[(p.width*.8f).toInt(),(p.height*y).toInt()]
+                val difference=maxOf(kotlin.math.abs(c.red-surface.red),
+                    kotlin.math.abs(c.green-surface.green),kotlin.math.abs(c.blue-surface.blue))
+                assertTrue("MIUIX title stays nearly opaque, dark=$mode, y=$y",difference<.055f)
+            }
+            if(!mode) {
+                val transition=p[(p.width*.8f).toInt(),(p.height*.8f).toInt()]
+                assertTrue("Light MIUIX has a broader gradual transition",
+                    transition.red-transition.green in .2f.. .8f)
+            }
+            val bottom=p[(p.width*.8f).toInt(),(p.height*.97f).toInt()]
+            assertTrue("Lower edge still blends into red content",bottom.red>bottom.green+.4f)
+            rule.onNodeWithTag("pageTitle").assertIsDisplayed()
+            rule.runOnIdle {green=true}
+            rule.waitForIdle()
+            p=rule.onNodeWithTag("pageHeader").captureToImage().toPixelMap()
+            val updated=p[(p.width*.8f).toInt(),(p.height*.97f).toInt()]
+            assertTrue("MIUIX lower edge follows content",updated.green>updated.red+.4f)
+        }
     }
 }

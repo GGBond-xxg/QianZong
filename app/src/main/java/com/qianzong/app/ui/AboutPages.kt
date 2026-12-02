@@ -135,11 +135,12 @@ val sponsorshipWallets=listOf(
         val chrome=rememberPageChromeState()
         val scroll=rememberScrollState()
         ObservePageScroll(scroll,chrome)
-        PageChromeLayout(chrome,Modifier.fillMaxSize().navigationBarsPadding(),
+        PageChromeLayout(chrome,Modifier.fillMaxSize(),
             header={AppPageHeader(title,onBack=close,backTag="aboutBack")}) {
             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
-                Column(Modifier.widthIn(max=640.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=16.dp)
-                    .padding(top=LocalPageTopPadding.current+8.dp,bottom=24.dp).testTag("aboutScroll"),
+                Column(Modifier.widthIn(max=640.dp).fillMaxWidth().testTag("aboutScroll").verticalScroll(scroll)
+                    .navigationBarsPadding().padding(horizontal=16.dp)
+                    .padding(top=LocalPageTopPadding.current+8.dp,bottom=24.dp),
                     verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
             }
         }

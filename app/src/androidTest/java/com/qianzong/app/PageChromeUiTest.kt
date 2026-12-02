@@ -32,12 +32,14 @@ class PageChromeUiTest {
         var style by mutableStateOf(AppStyle.MATERIAL)
         var count by mutableIntStateOf(1)
         var navigationInset=0.dp
+        var tappableInset=0.dp
         lateinit var chrome:PageChromeState
         rule.setContent {QianZongTheme(Settings(style=style,language="zh-CN",dynamicColor=false)) {
             key(style) {
                 chrome=rememberPageChromeState()
                 val settings=LocalSettings.current
                 navigationInset=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                tappableInset=WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding()
                 val backdrop=rememberLayerBackdrop()
                 ThemeCanvas(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
@@ -59,7 +61,7 @@ class PageChromeUiTest {
             rule.onNodeWithTag("bottomDock").assertIsDisplayed()
             val root=rule.onRoot().getUnclippedBoundsInRoot()
             val add=rule.onNodeWithTag("addEntry").getUnclippedBoundsInRoot()
-            val expected=if(navigationInset>0.dp) 8.dp else 20.dp
+            val expected=when {navigationInset==0.dp -> 20.dp;tappableInset>0.dp -> 8.dp;else -> 2.dp}
             assertEquals("$theme dock gap above system navigation",expected.value,
                 (root.bottom-add.bottom-navigationInset).value,1f)
             rule.runOnIdle {count=60}
@@ -86,9 +88,9 @@ class PageChromeUiTest {
         try {
             rule.setContent {QianZongApp(vm)}
             rule.waitUntil(5000) {!vm.state.value.loading}
-            for((style,appearance) in AppStyle.entries.map {it to "深色"} + (AppStyle.GLASS to "浅色")) {
+            for((style,appearance) in AppStyle.entries.map {it to "深色"} + listOf(AppStyle.GLASS,AppStyle.MIUIX).map {it to "浅色"}) {
                 runBlocking {vm.settings(vm.state.value.settings.copy(style=style,appearance=appearance))}
-                val shot=if(style==AppStyle.GLASS && appearance=="浅色") "GLASS-light" else style.name
+                val shot=if(appearance=="浅色") "${style.name}-light" else style.name
                 rule.waitForIdle()
                 rule.onNodeWithTag("pageBrand").assertIsDisplayed()
                 val brand=rule.onNodeWithTag("pageBrand").getUnclippedBoundsInRoot()
@@ -111,6 +113,9 @@ class PageChromeUiTest {
                 rule.onNodeWithTag("pageSettings").performClick()
                 rule.onNodeWithTag("editorTitle").assertIsDisplayed()
                 rule.onNodeWithTag("pageBrand").assertDoesNotExist()
+                assertEquals("Settings viewport extends behind system navigation",
+                    rule.onRoot().getUnclippedBoundsInRoot().bottom.value,
+                    rule.onNodeWithTag("editorScroll").getUnclippedBoundsInRoot().bottom.value,1f)
                 screenshot("$shot-settings")
                 rule.onNodeWithTag("editorScroll").performTouchInput {swipeUp()}
                 rule.onNodeWithTag("editorTitle").assertDoesNotExist()

@@ -79,6 +79,7 @@ internal val LocalPageChrome=compositionLocalOf<PageChromeState?> {null}
     val surface=MaterialTheme.colorScheme.surface
     val contentSurface=rememberCanvasBackdrop {drawRect(surface)}
     val baseColor=MaterialTheme.colorScheme.background
+    val lightSurface=baseColor.luminance()>.5f
     val base=rememberCanvasBackdrop {drawRect(baseColor)}
     val headerBackdrop=if(capture) rememberCombinedBackdrop(base,body) else background
     Box(modifier.clipToBounds()) {
@@ -97,10 +98,20 @@ internal val LocalPageChrome=compositionLocalOf<PageChromeState?> {null}
                     miuix -> Modifier.graphicsLayer {compositingStrategy=CompositingStrategy.Offscreen}
                         .drawWithContent {
                             drawContent()
-                            drawRect(Brush.verticalGradient(0f to Color.Black,.65f to Color.Black,
-                                1f to Color.Transparent),blendMode=BlendMode.DstIn)
+                            // Light MIUIX washes content out broadly; dark MIUIX keeps a compact edge.
+                            val fadeLength=if(lightSurface) 56.dp else 12.dp
+                            val fadeStart=(1f-fadeLength.toPx()/size.height.coerceAtLeast(1f)).coerceIn(0f,1f)
+                            val mask=if(lightSurface) Brush.verticalGradient(
+                                0f to Color.Black,fadeStart to Color.Black,
+                                (fadeStart+(1f-fadeStart)*.45f) to Color.Black.copy(alpha=.9f),
+                                1f to Color.Transparent)
+                            else Brush.verticalGradient(0f to Color.Black,fadeStart to Color.Black,1f to Color.Transparent)
+                            drawRect(mask,blendMode=BlendMode.DstIn)
                         }.drawBackdrop(headerBackdrop!!,shape={RectangleShape},effects={blur(20.dp.toPx())},
-                            highlight=null,shadow=null,onDrawSurface={drawRect(baseColor.copy(alpha=.82f))})
+                            highlight=null,shadow=null,onDrawSurface={
+                                drawRect(Brush.verticalGradient(0f to baseColor.copy(alpha=.995f),
+                                    .5f to baseColor.copy(alpha=.985f),1f to baseColor.copy(alpha=.96f)))
+                            })
                     style==AppStyle.GLASS -> Modifier.glassHeaderSurface()
                     else -> Modifier.background(baseColor)
                 }
