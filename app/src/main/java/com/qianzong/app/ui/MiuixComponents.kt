@@ -1,6 +1,7 @@
 package com.qianzong.app.ui
 
 import android.os.Build
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
@@ -67,14 +68,20 @@ internal object MiuixAppIcons {
     }
 }
 
-@Composable internal fun MiuixPageHeader(title:String,onBack:(()->Unit)?=null,busy:Boolean=false,backTag:String="",onSettings:(()->Unit)?=null) {
+@Composable internal fun MiuixPageHeader(title:String,onBack:(()->Unit)?=null,busy:Boolean=false,backTag:String="",onSettings:(()->Unit)?=null,calendarAction:(@Composable ()->Unit)?=null) {
     val tr=LocalStrings.current
     SmallTopAppBar(title=title,defaultWindowInsetsPadding=false,
         navigationIcon={if(onBack!=null) AppIconButton(onBack,Modifier.testTag(backTag),!busy) {
             Icon(MiuixAppIcons.back,tr("close"),tint=MiuixTheme.colorScheme.onSurface)
         }},
         actions={
-            if(onSettings!=null) AppIconButton(onSettings) {Icon(MiuixAppIcons.settings,tr("settings"),tint=MiuixTheme.colorScheme.onSurface)}
+            calendarAction?.invoke()
+            if(onSettings!=null) {
+                if(calendarAction!=null) Spacer(Modifier.width(8.dp))
+                AppIconButton(onSettings,Modifier.testTag("pageSettings")) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.Settings,tr("settings"),Modifier.size(26.dp),tint=MiuixTheme.colorScheme.onSurface)
+                }
+            }
             if(busy) AppLoadingIndicator(Modifier.padding(end=16.dp).size(24.dp))
         })
 }

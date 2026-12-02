@@ -125,13 +125,16 @@ open class GitHubUpdates {
 data class AppUpdateState(val checking:Boolean=false,val downloading:Boolean=false,val progress:Int=0,
     val release:AppRelease?=null,val checked:Boolean=false,val error:String?=null,val apk:File?=null)
 class AppUpdateViewModel @JvmOverloads constructor(app:Application,private val client:GitHubUpdates=GitHubUpdates()):AndroidViewModel(app) {
+    private val preferences=app.getSharedPreferences("app-updates",Context.MODE_PRIVATE)
     private val mutable=MutableStateFlow(AppUpdateState());val state=mutable.asStateFlow()
     private var job:Job?=null
-    fun check() {
+    fun check(manual:Boolean=true) {
         if(job?.isActive==true) return
         mutable.value=AppUpdateState(checking=true)
         job=viewModelScope.launch {
-            try {val latest=client.latest();mutable.value=AppUpdateState(release=latest.takeIf {ReleaseParser.newer(it.version,BuildConfig.VERSION_NAME)},checked=true)}
+            try {val latest=client.latest();mutable.value=AppUpdateState(release=latest.takeIf {
+                ReleaseParser.newer(it.version,BuildConfig.VERSION_NAME) && (manual || it.version!=preferences.getString("ignored_version",null))
+            },checked=true)}
             catch(e:CancellationException) {throw e}
             catch(e:Exception) {mutable.value=AppUpdateState(error=e.message?.takeIf {it.startsWith("update_")}?:"update_network")}
         }
@@ -149,6 +152,12 @@ class AppUpdateViewModel @JvmOverloads constructor(app:Application,private val c
         }
     }
     fun cancel() {job?.cancel()}
+    /** Ignore clears the badge; an explicit version check can still offer it. */
+    fun ignore() {
+        mutable.value.release?.let {preferences.edit().putString("ignored_version",it.version).apply()}
+        cancel()
+        mutable.value=AppUpdateState(checked=true)
+    }
     fun install(context:Context) {
         val file=mutable.value.apk?:return
         val release=mutable.value.release?:return

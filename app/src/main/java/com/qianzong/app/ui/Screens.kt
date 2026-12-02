@@ -3,9 +3,6 @@ package com.qianzong.app.ui
 
 import androidx.compose.ui.platform.testTag
 
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -68,15 +65,21 @@ import java.time.format.DateTimeFormatter
         }
     }
 }
-@Composable fun LedgerScreen(state:LedgerState,onEdit:(Entry)->Unit,onAdd:()->Unit,onDelete:suspend (Set<String>)->Unit) {
+@Composable fun LedgerScreen(state:LedgerState,onEdit:(Entry)->Unit,onAdd:()->Unit,onDelete:suspend (Set<String>)->Unit,
+    selectedDate:LocalDate?=null,selectedPeriod:Period=Period.DAY,onClearDate:()->Unit={},dateReset:Int=0) {
     val incomeTint=financialIncomeColor();val expenseTint=financialExpenseColor()
     val tr=LocalStrings.current
     var query by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf("全部") }
     var currency by rememberSaveable { mutableStateOf("所有币种") }
     var category by rememberSaveable { mutableStateOf("所有分类") }
-    var from by rememberSaveable { mutableStateOf("") }
-    var until by rememberSaveable { mutableStateOf("") }
+    var from by rememberSaveable {mutableStateOf("")}
+    var until by rememberSaveable {mutableStateOf("")}
+    var handledDateReset by rememberSaveable {mutableIntStateOf(dateReset)}
+    LaunchedEffect(selectedDate,dateReset) {
+        if(selectedDate!=null || handledDateReset!=dateReset) {from="";until=""}
+        handledDateReset=dateReset
+    }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var selectedIds by rememberSaveable {mutableStateOf(listOf<String>())}
     var selectionMode by rememberSaveable {mutableStateOf(false)}
@@ -86,12 +89,14 @@ import java.time.format.DateTimeFormatter
     val scope=rememberCoroutineScope()
     val material=LocalAppStyle.current==AppStyle.MATERIAL
     BackHandler(LocalMainPageActive.current && selectionMode && !confirmDelete && !deleting) {selectedIds=emptyList();selectionMode=false;deleteError=null}
-    val start=runCatching { LocalDate.parse(from) }.getOrNull()
-    val end=runCatching { LocalDate.parse(until) }.getOrNull()
-    val dateError = (from.isNotBlank() && start==null) || (until.isNotBlank() && end==null) || (start!=null && end!=null && end<start)
+    val start=runCatching {LocalDate.parse(from)}.getOrNull()
+    val end=runCatching {LocalDate.parse(until)}.getOrNull()
+    val dateError=(from.isNotBlank() && start==null) || (until.isNotBlank() && end==null) || (start!=null && end!=null && end<start)
+    val selectedRange=selectedDate?.let {periodRange(it,selectedPeriod)}
     val filtered=state.entries.filter { e ->
         val day=Instant.ofEpochMilli(e.time).atZone(ZoneId.systemDefault()).toLocalDate()
-        (kind=="全部" || (!e.isTransfer && e.income==(kind=="收入"))) && (currency=="所有币种" || currency==e.currency) && (category=="所有分类" || category==e.category) && (e.note.contains(query,true)||(e.category.contains(query,true)||tr.label(e.category).contains(query,true))||e.currency.contains(query,true)) && (start==null || day>=start) && (end==null || day<=end)
+        (kind=="全部" || (!e.isTransfer && e.income==(kind=="收入"))) && (currency=="所有币种" || currency==e.currency) && (category=="所有分类" || category==e.category) && (e.note.contains(query,true)||(e.category.contains(query,true)||tr.label(e.category).contains(query,true))||e.currency.contains(query,true)) &&
+            (if(selectedRange!=null) selectedRange.contains(e.time) else (start==null || day>=start) && (end==null || day<=end))
     }
     val month=periodRange(LocalDate.now(),Period.MONTH)
     val visibleIds=filtered.map {it.id}.toSet()
@@ -116,16 +121,17 @@ import java.time.format.DateTimeFormatter
             }
         }
         item { Row(Modifier.padding(top=16.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) { Text(tr("entry_count" ,filtered.size),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium); AppTextButton(onClick={expanded=!expanded}) { Text(if(expanded) tr("hide_filters") else tr("search_filters")) } } }
+        if(selectedDate!=null) item {Text(tr("selected_date",calendarRangeLabel(selectedDate,selectedPeriod)),Modifier.testTag("ledgerDateFilter").padding(bottom=8.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)}
         if(expanded) item {
             AppCard {
                 AppField(query,{query=it},tr("search_hint"))
                 Choices(listOf("全部","支出","收入"),kind,{kind=it})
                 Picker(tr("currency"),listOf("所有币种")+currencies,currency,{currency=it})
                 Picker(tr("category"),(listOf("所有分类")+expenseCategories+incomeCategories+state.categories.map {it.id}+state.entries.map {it.category}).distinct(),category,{category=it})
-                AppField(from,{from=it},tr("filter_start"))
-                AppField(until,{until=it},tr("filter_end"))
+                AppField(from,{from=it;onClearDate()},tr("filter_start"),Modifier.testTag("ledgerDateStart"))
+                AppField(until,{until=it;onClearDate()},tr("filter_end"),Modifier.testTag("ledgerDateEnd"))
                 if(dateError) Text(tr("error_date_range"),color=MaterialTheme.colorScheme.error)
-                AppTextButton(onClick={currency="所有币种";category="所有分类";from="";until="";query="";kind="全部"}) {Text(tr("clear_filters"))}
+                AppTextButton(onClick={currency="所有币种";category="所有分类";from="";until="";query="";kind="全部";onClearDate()}) {Text(tr("clear_filters"))}
             }
         }
         if(filtered.isEmpty()) item { EmptyCard(if(state.entries.isEmpty()) tr("empty_ledger_title") else tr("empty_filter_title"),if(state.entries.isEmpty()) tr("empty_ledger_body") else tr("empty_filter_body"),if(state.entries.isEmpty()) tr("add_entry") else null,onAdd) }
@@ -211,36 +217,24 @@ import java.time.format.DateTimeFormatter
             }
         }
 }
-@Composable fun StatisticsScreen(state:LedgerState) {
+@Composable fun StatisticsScreen(state:LedgerState,date:LocalDate=LocalDate.now(),period:Period=Period.MONTH) {
     val material=LocalAppStyle.current==AppStyle.MATERIAL
     val incomeTint=financialIncomeColor();val expenseTint=financialExpenseColor()
     val tr=LocalStrings.current
-    var periodName by rememberSaveable { mutableStateOf(Period.MONTH.name) }
-    var dateText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    val period=Period.valueOf(periodName)
-    var dateOpen by rememberSaveable {mutableStateOf(false)}
-    val date=LocalDate.parse(dateText)
     val range=periodRange(date,period)
-    AppDatePicker(dateOpen,date,{dateOpen=false}) {dateText=it.toString();dateOpen=false}
     val rows=state.entries.filter {range.contains(it.time) && !it.isTransfer}
     val summary=totals(rows)
     var kind by rememberSaveable { mutableStateOf("支出") }
     val categoryTotals=rows.filter {it.income==(kind=="收入")}.groupBy {it.category}.mapValues {NativeCore.total(it.value.map { e->e.baseAmount })}.toList().sortedByDescending {it.second}
     val total=if(kind=="收入") summary.income else summary.expense
     LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        item { Picker(tr("statistics_period"),Period.entries.map {it.label},period.label,{label->periodName=Period.entries.first {it.label==label}.name},tag="statisticsPeriod",quiet=true) }
-        item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            AppIconButton(onClick={dateText=movePeriod(date,period,-1).toString()}) {Icon(Icons.Outlined.ChevronLeft,tr("previous_period" ,period.label))}
-            AppSecondaryButton(onClick={dateOpen=true},modifier=Modifier.weight(1f).testTag("statisticsDate").semantics {contentDescription="${range.start} — ${range.end.minusDays(1)}"}) {
-                BasicText(when(period) {
-                    Period.MONTH -> YearMonth.from(date).toString()
-                    Period.YEAR -> date.year.toString()
-                    Period.DAY -> date.toString()
-                    Period.WEEK -> "${range.start} — ${range.end.minusDays(1)}"
-                },style=MaterialTheme.typography.labelLarge.copy(color=LocalContentColor.current),maxLines=1,autoSize=TextAutoSize.StepBased(10.sp,14.sp))
-            }
-            AppIconButton(onClick={dateText=movePeriod(date,period,1).toString()}) {Icon(Icons.Outlined.ChevronRight,tr("next_period" ,period.label))}
-        } }
+        item { Text(when(period) {
+            Period.MONTH -> YearMonth.from(date).toString()
+            Period.YEAR -> date.year.toString()
+            Period.DAY -> date.toString()
+            Period.WEEK -> "${range.start} — ${range.end.minusDays(1)}"
+        },Modifier.testTag("statisticsRange").semantics {contentDescription="${range.start} — ${range.end.minusDays(1)}"},
+            style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant) }
         item { SummaryCard(summary,state.settings.base,tr("period_balance" ,period.label,rows.size)) }
         item { ListPanel(0,1) {
             Text(tr("trend_title"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)

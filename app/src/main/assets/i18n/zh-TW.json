@@ -181,7 +181,7 @@
   "fetching_rate": "正在獲取匯率…",
   "fetch_rate": "獲取當前匯率",
   "ledger_title": "我的帳本",
-  "statistics_title": "收支統計",
+  "statistics_title": "統計",
   "assets_title": "資產記錄",
   "settings": "設定",
   "retry": "重試",
@@ -417,5 +417,18 @@
   "asset_name_hint": "例如 AAPL、BTC",
   "cash_account_name_hint": "例如 銀行帳戶、錢包",
   "trade_asset_name_hint": "例如 黃金存摺",
-  "decimal_precision_hint": "最多 8 位小數"
+  "decimal_precision_hint": "最多 8 位小數",
+  "all_entries": "全部帳單",
+  "reset_statistics_date": "恢復本月",
+  "selected_date": "日期：{0}",
+  "update_title": "發現新版本",
+  "update_current_version": "目前版本：v{0}",
+  "update_latest_version": "最新版本：v{0}",
+  "update_ignore": "忽略",
+  "update_now": "更新",
+  "update_install_action": "安裝",
+  "update_ready": "下載完成，點擊安裝",
+  "calendar_previous_period": "上一週期",
+  "calendar_next_period": "下一週期",
+  "calendar_has_entries": "有帳單"
 }

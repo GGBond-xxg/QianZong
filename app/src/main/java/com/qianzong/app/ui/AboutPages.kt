@@ -126,10 +126,7 @@ val sponsorshipWallets=listOf(
                 SelectionContainer {Text(text,style=MaterialTheme.typography.bodySmall)}
             }
         }}
-        if(updateDialog&&update.release!=null) AppModal(true,tr("update_available",update.release!!.version),{updates.cancel();updateDialog=false},solidSurface=true) {
-            UpdateContent(updates) {open(ProjectLinks.RELEASES)}
-            AppSecondaryButton({updates.cancel();updateDialog=false},Modifier.fillMaxWidth().testTag("dismissUpdate")) {Text(tr("cancel"))}
-        }
+        if(updateDialog&&update.release!=null) UpdatePrompt(updates) {updateDialog=false}
     }
 }
 
@@ -209,27 +206,14 @@ val sponsorshipWallets=listOf(
         }
     }
 }
-@Composable private fun UpdateContent(updates:AppUpdateViewModel,onWeb:()->Unit) {
+@Composable private fun UpdatePrompt(updates:AppUpdateViewModel,onDismiss:()->Unit) {
     val state by updates.state.collectAsState();val tr=LocalStrings.current;val context=LocalContext.current
     fun install() {runCatching {updates.install(context)}.onFailure {Toast.makeText(context,tr.error(it),Toast.LENGTH_LONG).show()}}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {if(context.packageManager.canRequestPackageInstalls()) install()}
-    when {
-        state.checking->{AppLoadingIndicator();Text(tr("update_checking"))}
-        state.release!=null->{
-            val release=state.release!!
-            SelectionContainer {Text(release.notes.ifBlank {tr("update_no_notes")},Modifier.heightIn(max=200.dp).verticalScroll(rememberScrollState()))}
-            when {
-                state.downloading->{LinearProgressIndicator(progress={state.progress/100f},modifier=Modifier.fillMaxWidth());Text(tr("update_progress",state.progress))}
-                state.apk!=null->AppButton(tr("update_install"),{
-                    if(context.packageManager.canRequestPackageInstalls()) install()
-                    else runCatching {permission.launch(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")))}.onFailure {Toast.makeText(context,tr("about_link_failed"),Toast.LENGTH_LONG).show()}
-                },Modifier.fillMaxWidth())
-                else->AppButton(tr("update_download"),updates::download,Modifier.fillMaxWidth())
-            }
-        }
-        state.checked->Text(tr("update_latest"))
-    }
-    state.error?.let {Text(tr(it),color=MaterialTheme.colorScheme.error)}
-    Text(tr("update_install_note"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    AppTextButton(onWeb) {Text(tr("update_open_releases"))}
+    UpdateDialog(state,onDismiss={updates.cancel();onDismiss()},onIgnore={updates.ignore();onDismiss()},onUpdate={
+        if(state.apk==null) updates.download()
+        else if(context.packageManager.canRequestPackageInstalls()) install()
+        else runCatching {permission.launch(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")))}
+            .onFailure {Toast.makeText(context,tr("about_link_failed"),Toast.LENGTH_LONG).show()}
+    })
 }

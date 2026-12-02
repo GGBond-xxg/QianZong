@@ -181,7 +181,7 @@
   "fetching_rate": "Fetching rate…",
   "fetch_rate": "Get exchange rate",
   "ledger_title": "My ledger",
-  "statistics_title": "Income & expenses",
+  "statistics_title": "Statistics",
   "assets_title": "Asset records",
   "settings": "Settings",
   "retry": "Retry",
@@ -417,5 +417,18 @@
   "asset_name_hint": "e.g. AAPL, BTC",
   "cash_account_name_hint": "e.g. Bank account, wallet",
   "trade_asset_name_hint": "e.g. Gold savings",
-  "decimal_precision_hint": "Up to 8 decimal places"
+  "decimal_precision_hint": "Up to 8 decimal places",
+  "all_entries": "All entries",
+  "reset_statistics_date": "This month",
+  "selected_date": "Date: {0}",
+  "update_title": "New version available",
+  "update_current_version": "Current version: v{0}",
+  "update_latest_version": "Latest version: v{0}",
+  "update_ignore": "Ignore",
+  "update_now": "Update",
+  "update_install_action": "Install",
+  "update_ready": "Download complete. Ready to install.",
+  "calendar_previous_period": "Previous period",
+  "calendar_next_period": "Next period",
+  "calendar_has_entries": "Has entries"
 }

@@ -102,11 +102,16 @@ import java.time.*
 /** Each popup owns its background source, so cross-window coordinates cannot go stale. */
 @Composable fun AppModal(show:Boolean,title:String,onDismiss:()->Unit,solidSurface:Boolean=false,content:@Composable ColumnScope.()->Unit) {
     when(LocalAppStyle.current) {
-        AppStyle.MIUIX -> top.yukonga.miuix.kmp.window.WindowDialog(show=show,title=title,onDismissRequest=onDismiss) {
-            DialogSystemBars()
-            // Miuix and Material expose different LocalContentColor instances.
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                Column(verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
+        AppStyle.MIUIX -> {
+            var dismissing by remember {mutableStateOf(false)}
+            top.yukonga.miuix.kmp.window.WindowDialog(show=show && !dismissing,title=title,
+                onDismissRequest={dismissing=true},
+                onDismissFinished={if(dismissing) {dismissing=false;onDismiss()}}) {
+                DialogSystemBars()
+                // Miuix and Material expose different LocalContentColor instances.
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                    Column(verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
+                }
             }
         }
         AppStyle.MATERIAL -> if(show) BasicAlertDialog(onDismissRequest=onDismiss) {
