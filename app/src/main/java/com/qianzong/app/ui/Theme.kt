@@ -77,15 +77,7 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
                 onSurfaceVariant=m.onSurfaceVariantSummary,outline=m.outline,outlineVariant=m.dividerLine,
                 error=m.error,onError=m.onError,errorContainer=m.errorContainer,onErrorContainer=m.onErrorContainer
             )
-            AppStyle.GLASS -> if(dark) darkColorScheme(
-                primary=Color(0xFFB4CEFF),onPrimary=Color(0xFF06275B),primaryContainer=Color(0xFF294976),onPrimaryContainer=Color(0xFFE6EEFF),
-                secondaryContainer=Color(0xFF354664),onSecondaryContainer=Color(0xFFE2EAFF),background=Color(0xFF101C30),surface=Color(0xFF24334C),
-                onBackground=Color(0xFFEDF3FF),onSurface=Color(0xFFEDF3FF),onSurfaceVariant=Color(0xFFBBC9DE),surfaceContainer=Color(0xFF253651)
-            ) else lightColorScheme(
-                primary=Color(0xFF215DC5),onPrimary=Color.White,primaryContainer=Color(0xFFDCE9FF),onPrimaryContainer=Color(0xFF173965),
-                secondaryContainer=Color(0xFFDCE7FA),onSecondaryContainer=Color(0xFF23416D),background=Color(0xFFEEF3FD),surface=Color(0xFFF7FAFF),
-                onBackground=Color(0xFF172B47),onSurface=Color(0xFF172B47),onSurfaceVariant=Color(0xFF536781),surfaceContainer=Color(0xFFE5EEFC)
-            )
+            AppStyle.GLASS -> liquidGlassColors(dark)
         }
         val standard=Typography()
         val typography=when(settings.style) {
@@ -115,12 +107,8 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
     val dark=MaterialTheme.colorScheme.background.luminance()<.5f
     val background=MaterialTheme.colorScheme.background
     Box(modifier) {
-        Box(Modifier.matchParentSize().then(if(glass) Modifier.layerBackdrop(backdrop) else Modifier).drawWithCache {
-            val colors=if(dark) listOf(Color(0xFF142541),Color(0xFF29233F),Color(0xFF103B43)) else listOf(Color(0xFFE5EDFF),Color(0xFFF2E9FB),Color(0xFFDAF2F0))
-            val gradient=Brush.linearGradient(colors,start=Offset.Zero,end=Offset(size.width,size.height))
-            val glow=Brush.radialGradient(listOf(if(dark) Color(0x554E7DCA) else Color(0xAAFFFFFF),Color.Transparent),center=Offset(size.width*.8f,size.height*.28f),radius=size.maxDimension*.45f)
-            onDrawBehind {drawRect(background);if(glass){drawRect(gradient);drawRect(glow)}}
-        })
+        Box(Modifier.matchParentSize().then(if(glass) Modifier.layerBackdrop(backdrop) else Modifier)
+            .background(background))
         CompositionLocalProvider(LocalGlassBackdrop provides backdrop,LocalContentColor provides MaterialTheme.colorScheme.onSurface) {content()}
     }
 }
@@ -128,22 +116,21 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 @Composable fun Modifier.glassSurface(shape:Shape=RoundedCornerShape(26.dp),emphasis:Boolean=false):Modifier {
     val backdrop=LocalGlassBackdrop.current
     val settings=LocalSettings.current
-    val dark=MaterialTheme.colorScheme.background.luminance()<.5f
-    val tint=if(dark) Color(0xFF172C4A).copy(alpha=if(emphasis) .25f else .15f) else Color.White.copy(alpha=if(emphasis) .38f else .24f)
-    val enabled=Build.VERSION.SDK_INT>=33 && settings.effects && LocalEffectsAllowed.current && backdrop!=null
     val surface=MaterialTheme.colorScheme.surface
+    val dark=surface.luminance()<.5f
+    val enabled=Build.VERSION.SDK_INT>=33 && settings.effects && LocalEffectsAllowed.current && backdrop!=null
     val optical=if(enabled) Modifier.drawBackdrop(backdrop!!,shape={shape},effects={
-        if(settings.blur>0) blur(settings.blur.dp.toPx());lens(8.dp.toPx(),12.dp.toPx())
-    },shadow=null,onDrawSurface={drawRect(tint)}) else Modifier.background(surface,shape)
-    return this.clip(shape).then(optical).border(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=if(dark) .2f else .8f),Color.White.copy(alpha=.08f))),shape)
+        vibrancy()
+        if(settings.blur>0) blur((settings.blur*if(emphasis) 16f/6f else 1f).dp.toPx())
+        lens((12f*if(emphasis) 20f/12f else 1f).dp.toPx(),(24f*if(emphasis) 1.5f else 1f).dp.toPx(),depthEffect=emphasis)
+    },highlight=null,shadow=null,onDrawSurface={drawRect(surface.copy(alpha=if(emphasis) .72f else if(dark) .5f else .4f))})
+    else Modifier.background(surface,shape)
+    return clip(shape).then(optical).border(1.dp,MaterialTheme.colorScheme.onSurface.copy(alpha=if(dark) .22f else .16f),shape)
 }
 
-/** Content uses a quiet filled surface; optical rims belong to floating controls. */
-@Composable fun Modifier.glassContentSurface(shape:Shape=RoundedCornerShape(26.dp)):Modifier {
-    val translucent=LocalSettings.current.effects && LocalEffectsAllowed.current && Build.VERSION.SDK_INT>=33
-    val dark=MaterialTheme.colorScheme.background.luminance()<.5f
-    return clip(shape).background(MaterialTheme.colorScheme.surface.copy(alpha=if(translucent) {if(dark) .72f else .82f} else 1f))
-}
+/** Content remains a quiet solid surface; transparency belongs to navigation and controls. */
+@Composable fun Modifier.glassContentSurface(shape:Shape=RoundedCornerShape(26.dp)):Modifier =
+    clip(shape).background(MaterialTheme.colorScheme.surface)
 
 @Composable fun AppCard(modifier:Modifier=Modifier,onClick:(()->Unit)?=null,content:@Composable ColumnScope.()->Unit) {
     val body:@Composable ColumnScope.()->Unit={Column(verticalArrangement=Arrangement.spacedBy(12.dp),content=content)}
@@ -193,7 +180,7 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 }
 /** All Glass button variants share Mail's optical and elastic interaction. */
 @Composable fun GlassAction(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,primary:Boolean=false,
-    contentPadding:PaddingValues=PaddingValues(horizontal=18.dp,vertical=12.dp),shape:androidx.compose.ui.graphics.Shape=RoundedCornerShape(16.dp),content:@Composable RowScope.()->Unit) {
+    contentPadding:PaddingValues=PaddingValues(horizontal=18.dp,vertical=12.dp),shape:androidx.compose.ui.graphics.Shape=RoundedCornerShape(50),content:@Composable RowScope.()->Unit) {
     val backdrop=LocalGlassBackdrop.current
     val color=if(primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     val contentColor=(if(primary) MaterialTheme.colorScheme.onPrimary else color).copy(alpha=if(enabled) 1f else .4f)
@@ -202,6 +189,7 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
     CompositionLocalProvider(LocalContentColor provides contentColor) {
         if(optical) CompositionLocalProvider(com.qianzong.app.ui.glass.LocalMailGlassSettings provides com.qianzong.app.ui.glass.MailGlassSettings(blurRadius=settings.blur)) {
             com.qianzong.app.ui.glass.LiquidButton(onClick,backdrop!!,modifier,enabled=enabled,
+                surfaceColor=if(primary) Color.Unspecified else MaterialTheme.colorScheme.surface.copy(alpha=.38f),
                 tint=if(primary) color else Color.Unspecified,tintAlpha=if(enabled) 1f else .3f,shape=shape,contentPadding=contentPadding,content=content)
         } else Row(modifier.heightIn(min=48.dp).clip(shape)
             .background(if(primary) color.copy(alpha=if(enabled) 1f else .3f) else MaterialTheme.colorScheme.surface)

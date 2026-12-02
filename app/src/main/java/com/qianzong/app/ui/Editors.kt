@@ -50,15 +50,16 @@ class PageExitHandle {var request:((()->Unit)->Unit)={it()}}
         val dismiss=LocalPageDismiss.current
         SideEffect {exitHandle?.request=dismiss}
         ThemeCanvas(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-                if(LocalAppStyle.current==AppStyle.MIUIX) MiuixPageHeader(title,close,busy,"editorClose")
-                else Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
-                    AppIconButton(onClick=close,enabled=!busy,modifier=Modifier.testTag("editorClose")) {Icon(Icons.Outlined.Close,tr("close"))}
-                    Spacer(Modifier.width(12.dp))
-                    Text(title,modifier=Modifier.weight(1f).testTag("editorTitle"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-                    if(busy) AppLoadingIndicator(Modifier.padding(start=16.dp).size(24.dp))
+            val chrome=rememberPageChromeState()
+            val scroll=rememberScrollState()
+            ObservePageScroll(scroll,chrome)
+            PageChromeLayout(chrome,Modifier.fillMaxSize().navigationBarsPadding().imePadding(),
+                header={AppPageHeader(title,onBack=close,busy=busy,backTag="editorClose",titleTag="editorTitle")}) {
+                Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
+                    Column(Modifier.widthIn(max=640.dp).fillMaxWidth().testTag("editorScroll").verticalScroll(scroll)
+                        .padding(horizontal=24.dp).padding(top=LocalPageTopPadding.current+8.dp,bottom=32.dp),
+                        verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
                 }
-                Column(Modifier.widthIn(max=640.dp).fillMaxWidth().align(Alignment.CenterHorizontally).testTag("editorScroll").verticalScroll(rememberScrollState()).padding(horizontal=24.dp).padding(bottom=32.dp),verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
             }
         }
     }

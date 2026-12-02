@@ -61,12 +61,14 @@ object BottomDockDefaults {
     val SplitGap=2.dp
     val SplitInnerCorner=4.dp
     val SplitPressedInnerCorner=8.dp
-    val BottomSpace=20.dp
+    val BottomSpace: Dp
+        @Composable get() = if(WindowInsets.navigationBars.getBottom(LocalDensity.current)>0) 8.dp else 20.dp
     val TopSpace=10.dp
     val Margin=12.dp
     val HiddenDistance=112.dp
     val ContentClearance=110.dp
-    val OuterPadding=PaddingValues(start=Margin,end=Margin,top=TopSpace,bottom=BottomSpace)
+    val OuterPadding: PaddingValues
+        @Composable get() = PaddingValues(start=Margin,end=Margin,top=TopSpace,bottom=BottomSpace)
 }
 /** Each half owns its outline; fast taps still get a visible release transition. */
 @Composable private fun splitInnerCorner(interaction:MutableInteractionSource,motionEnabled:Boolean):Dp {
@@ -101,7 +103,7 @@ object BottomDockDefaults {
     val tr=LocalStrings.current
     val d=BottomDockDefaults
     val inset=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val offset by animateDpAsState(if(hidden) d.HiddenDistance+inset else 0.dp,tween(220),label="dockOffset")
+    val offset by animateDpAsState(if(hidden) d.HiddenDistance+inset else 0.dp,tween(if(LocalMotionEnabled.current) 220 else 0),label="dockOffset")
     val density=LocalDensity.current
     val glass=settings.style==AppStyle.GLASS && settings.effects && effectsAllowed && LocalMotionEnabled.current && Build.VERSION.SDK_INT>=33
     val motionEnabled=LocalMotionEnabled.current

@@ -13,8 +13,8 @@ android {
         applicationId = "com.qianzong.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 34
-        versionName = "1.0.6"
+        versionCode = 35
+        versionName = "1.0.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

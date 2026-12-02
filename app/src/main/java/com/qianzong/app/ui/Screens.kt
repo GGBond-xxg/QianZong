@@ -40,7 +40,7 @@ import com.qianzong.app.data.Period
 import java.time.*
 import java.time.format.DateTimeFormatter
 
-@Composable fun pagePadding(): PaddingValues = PaddingValues(start=20.dp,end=20.dp,top=8.dp,bottom=BottomDockDefaults.ContentClearance+WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+@Composable fun pagePadding(): PaddingValues = PaddingValues(start=20.dp,end=20.dp,top=LocalPageTopPadding.current+8.dp,bottom=BottomDockDefaults.ContentClearance+WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
 @Composable fun Choices(options:List<String>,selected:String,onSelect:(String)->Unit) {
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { options.forEach { option -> ChoiceChip(option,selected==option,{onSelect(option)}) } }
 }
@@ -104,7 +104,7 @@ import java.time.format.DateTimeFormatter
         selectedIds=selectedIds.filter {it in visibleIds}
         if(selectedIds.isEmpty()) confirmDelete=false
     }
-    LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(if(material) 3.dp else 0.dp)) {
+    LazyColumn(modifier=Modifier.testTag("ledgerList"),state=rememberPageListState(),contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(if(material) 3.dp else 0.dp)) {
         item {
             val summary=totals(state.entries.filter {month.contains(it.time)})
             AppCard {
@@ -227,7 +227,7 @@ import java.time.format.DateTimeFormatter
     var kind by rememberSaveable { mutableStateOf("支出") }
     val categoryTotals=rows.filter {it.income==(kind=="收入")}.groupBy {it.category}.mapValues {NativeCore.total(it.value.map { e->e.baseAmount })}.toList().sortedByDescending {it.second}
     val total=if(kind=="收入") summary.income else summary.expense
-    LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier=Modifier.testTag("statisticsList"),state=rememberPageListState(),contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item { Text(when(period) {
             Period.MONTH -> YearMonth.from(date).toString()
             Period.YEAR -> date.year.toString()
@@ -272,7 +272,7 @@ import java.time.format.DateTimeFormatter
     var sort by rememberSaveable {mutableStateOf(runCatching {AssetSort.valueOf(preferences.getString("sort",null)?:"")}.getOrDefault(AssetSort.UPDATED))}
     var sortOpen by remember {mutableStateOf(false)}
     val sum=NativeCore.total(state.assets.map {it.baseAmount})
-    LazyColumn(contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(if(LocalAppStyle.current==AppStyle.MATERIAL) 3.dp else 0.dp)) {
+    LazyColumn(modifier=Modifier.testTag("assetsList"),state=rememberPageListState(),contentPadding=pagePadding(),verticalArrangement=Arrangement.spacedBy(if(LocalAppStyle.current==AppStyle.MATERIAL) 3.dp else 0.dp)) {
         item {HeroCard {
             Text(tr("assets_total_title"),color=heroTextColor())
             Text(money(sum,state.settings.base),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold,color=heroTextColor())

@@ -1,40 +1,70 @@
 """Generate the shared QianZong vector mark. Run from any working directory."""
 
+import argparse
 import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "app/src/main/res"
-COLORS = ("#4285F4", "#34A853", "#FBBC05", "#EA4335")
-SECTORS = ((-30, 55), (55, 140), (140, 210), (210, 330))
+# Keep broad, recognizable color regions and blend across each old seam.
+# Matching first/last stops avoids a visible seam at the sweep's origin.
+STOPS = (
+    (0, "#4285F4"), (39, "#4285F4"), (71, "#34A853"),
+    (124, "#34A853"), (156, "#FBBC05"), (194, "#FBBC05"),
+    (226, "#EA4335"), (314, "#EA4335"), (346, "#4285F4"),
+    (360, "#4285F4"),
+)
 MARK_SCALE = 0.84
 MARK_CENTER = 52
 VIEWPORT_CENTER = 54
 
 
-def point(radius, angle):
-    angle = math.radians(angle)
-    return f"{52 + radius * math.cos(angle):.4f},{52 + radius * math.sin(angle):.4f}"
+def gradient(attribute):
+    items = "\n".join(
+        f'            <item android:offset="{angle / 360:.8f}" android:color="{color}" />'
+        for angle, color in STOPS
+    )
+    return f'''        <aapt:attr name="android:{attribute}">
+            <gradient android:type="sweep" android:centerX="52" android:centerY="52">
+{items}
+            </gradient>
+        </aapt:attr>'''
 
 
-def sector(start, end):
+def q_outline():
+    """Union of the ring and rounded tail, so glass edging has no overlap seam."""
+    def p(radius, degrees):
+        angle = math.radians(degrees)
+        return f"{52+radius*math.cos(angle):.5f},{52+radius*math.sin(angle):.5f}"
+    outer = math.degrees(math.asin(6/29))
+    inner = math.degrees(math.asin(6/15))
+    n = 6 / math.sqrt(2)
     return (
-        f"M{point(29, start)} A29,29 0,0 1,{point(29, end)} "
-        f"L{point(15, end)} A15,15 0,0 0,{point(15, start)} Z"
+        f"M{p(29,45+outer)} A29,29 0,1 1,{p(29,45-outer)} "
+        f"L{73+n:.5f},{73-n:.5f} A6,6 0,0 1,{73-n:.5f},{73+n:.5f} Z "
+        f"M{p(15,45-inner)} A15,15 0,1 0,{p(15,45+inner)} "
+        f"L{61-n:.5f},{61+n:.5f} A6,6 0,0 1,{61+n:.5f},{61-n:.5f} Z"
     )
 
 
-paths = [
-    f'    <path android:fillColor="{color}" android:pathData="{sector(*angles)}" />'
-    for color, angles in zip(COLORS, SECTORS)
-]
+def linear_gradient(attribute, stops):
+    items = "\n".join(f'            <item android:offset="{offset}" android:color="{color}" />' for offset,color in stops)
+    return f'''        <aapt:attr name="android:{attribute}">
+            <gradient android:type="linear" android:startX="24" android:startY="18" android:endX="80" android:endY="86">
+{items}
+            </gradient>
+        </aapt:attr>'''
+
+
+paths = [f'''    <path android:pathData="M81,52 A29,29 0,1 1,23,52 A29,29 0,1 1,81,52 Z M67,52 A15,15 0,1 0,37,52 A15,15 0,1 0,67,52 Z">
+{gradient("fillColor")}
+    </path>''']
 # The rounded diagonal makes the coin-shaped ring a Q. Its endpoint stays
 # inside the adaptive icon's 66 dp safe circle, including the 6 dp cap.
-paths.append(
-    '    <path android:fillColor="@android:color/transparent" '
-    'android:strokeColor="#4285F4" android:strokeWidth="12" '
-    'android:strokeLineCap="round" android:pathData="M61,61 L73,73" />'
-)
+paths.append(f'''    <path android:fillColor="@android:color/transparent" android:strokeWidth="12"
+        android:strokeLineCap="round" android:pathData="M61,61 L73,73">
+{gradient("strokeColor")}
+    </path>''')
 mark = (
     # Scale around the actual ring center, then center it in the viewport.
     # Scaling around 54 alone leaves the mark biased toward the top-left.
@@ -56,6 +86,7 @@ def write(relative, content):
 
 
 write("drawable/ic_launcher_foreground.xml", f'''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
 {mark}
@@ -64,6 +95,7 @@ write("drawable/ic_launcher_foreground.xml", f'''<vector xmlns:android="http://s
 # Compose's painterResource needs a flat vector for the About page. Match the
 # visible 72 dp adaptive viewport so both versions have the same whitespace.
 write("drawable/ic_launcher.xml", f'''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="72" android:viewportHeight="72">
     <path android:fillColor="#FFFFFF" android:pathData="M0,0 H72 V72 H0 Z" />
@@ -83,3 +115,97 @@ for qualifier in ("v26", "v33"):
 </adaptive-icon>''')
 
 print("Generated color, flat, and themed launcher resources.")
+
+# In-app variants only: launcher resources and manifest remain independent of theme.
+outline = q_outline()
+# Color stays dominant; a narrow colored edge adds only a hint of refraction.
+glass_colors = {"#4285F4":"#4B8FF8", "#34A853":"#36B274", "#FBBC05":"#FFC21C", "#EA4335":"#F45D54"}
+glass_gradient = gradient("fillColor")
+for original, glass in glass_colors.items():
+    glass_gradient = glass_gradient.replace(original, glass)
+glass_paths = f'''
+    <path android:pathData="{outline}">
+{glass_gradient}
+    </path>
+    <path android:pathData="{outline}">
+{linear_gradient("fillColor", ((0,"#40FFFFFF"),(.38,"#08FFFFFF"),(.7,"#00FFFFFF"),(1,"#12354960")))}
+    </path>
+    <group>
+        <clip-path android:pathData="{outline}" />
+        <path android:pathData="{outline}" android:fillColor="@android:color/transparent" android:strokeWidth="1.0">
+{linear_gradient("strokeColor", ((0,"#143D5892"),(.45,"#083D5892"),(1,"#38345E72")))}
+        </path>
+        <group android:translateX="-0.5" android:translateY="-1.15">
+            <path android:pathData="{outline}" android:fillColor="@android:color/transparent" android:strokeWidth="1.45">
+{linear_gradient("strokeColor", ((0,"#45FFFFFF"),(.42,"#24FFFFFF"),(1,"#08FFFFFF")))}
+            </path>
+        </group>
+    </group>'''
+
+def in_app_vector(paths):
+    return f'''<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="72dp" android:height="72dp" android:viewportWidth="72" android:viewportHeight="72">
+    <group android:pivotX="52" android:pivotY="52" android:translateX="-16" android:translateY="-16" android:scaleX="{MARK_SCALE}" android:scaleY="{MARK_SCALE}">
+{paths}
+    </group>
+</vector>'''
+
+write("drawable/ic_brand_color.xml", in_app_vector("\n".join(paths)))
+write("drawable/ic_brand_glass.xml", in_app_vector(glass_paths))
+write("drawable/ic_brand_monochrome.xml", in_app_vector(f'    <path android:pathData="{outline}" android:fillColor="#FF000000" />'))
+
+
+def preview(destination):
+    """Optional desktop proof, rendered from the same geometry and color stops."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFont
+
+    scale = 3
+    size = 154 * scale
+    yy, xx = np.mgrid[:size, :size].astype(float)
+    # Undo the adaptive viewport crop and the shared group transform.
+    xx = ((xx + .5) * 72 / size + 18 - VIEWPORT_CENTER) / MARK_SCALE + MARK_CENTER
+    yy = ((yy + .5) * 72 / size + 18 - VIEWPORT_CENTER) / MARK_SCALE + MARK_CENTER
+    distance = np.hypot(xx - MARK_CENTER, yy - MARK_CENTER)
+    ring = (distance >= 15) & (distance <= 29)
+    position = np.clip(((xx - 61) + (yy - 61)) / 24, 0, 1)
+    tail = np.hypot(xx - (61 + position * 12), yy - (61 + position * 12)) <= 6
+    alpha = ((ring | tail) * 255).astype(np.uint8)
+    angles = np.degrees(np.arctan2(yy - MARK_CENTER, xx - MARK_CENTER)) % 360
+    colors = np.array([tuple(bytes.fromhex(color[1:])) for _, color in STOPS])
+    rgb = np.stack([np.interp(angles, [angle for angle, _ in STOPS], colors[:, i]) for i in range(3)], axis=-1).astype(np.uint8)
+    mark = Image.fromarray(np.dstack((rgb, alpha)))
+    canvas = Image.new("RGB", (960 * scale, 350 * scale), "#F1F3F5")
+    draw = ImageDraw.Draw(canvas)
+    font_path = "C:/Windows/Fonts/msyh.ttc"
+    def text(x, y, label, points, color):
+        draw.text((x * scale, y * scale), label, font=ImageFont.truetype(font_path, points * scale), fill=color)
+    text(38, 24, "钱踪 · 柔和四色 Q", 24, "#202124")
+    text(38, 62, "四色交界自然混色 / 保留前景比例、留白与主题图标轮廓", 14, "#62676D")
+    variants = [(48, "#FFFFFF", None, False), (282, "#FFFFFF", None, True),
+                (516, "#D3E3FD", "#0842A0", False), (750, "#0842A0", "#D3E3FD", False)]
+    for x, background, tint, square in variants:
+        layer = Image.new("RGBA", (size, size))
+        shape = ImageDraw.Draw(layer)
+        if square:
+            shape.rounded_rectangle((0, 0, size-1, size-1), radius=40*scale, fill=background)
+        else:
+            shape.ellipse((0, 0, size-1, size-1), fill=background)
+        foreground = mark
+        if tint:
+            foreground = Image.new("RGBA", (size, size), tint)
+            foreground.putalpha(Image.fromarray(alpha))
+        layer.alpha_composite(foreground)
+        canvas.paste(layer, (x*scale, 106*scale), layer)
+    for x, label in [(56,"标准 · 圆形"),(278,"标准 · 圆角方形"),(522,"M3 · 浅色示意"),(758,"M3 · 深色示意")]:
+        text(x, 278, label, 15, "#62676D")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    canvas.resize((960, 350), Image.Resampling.LANCZOS).save(destination)
+    print(f"Preview: {destination}")
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--preview", type=Path, help="Optional PNG preview (requires Pillow and NumPy)")
+args = parser.parse_args()
+if args.preview:
+    preview(args.preview)

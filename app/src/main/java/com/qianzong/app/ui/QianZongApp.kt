@@ -52,9 +52,6 @@ import java.time.ZoneId
     var showAbout by rememberSaveable {mutableStateOf(false)}
     SideEffect {vm.setEditorOpen(editorId!=null || assetId!=null || loanId!=null || showSettings)}
     DisposableEffect(vm) {onDispose {vm.setEditorOpen(false)}}
-    var hiddenLedger by rememberSaveable { mutableStateOf(false) }
-    var hiddenStats by rememberSaveable { mutableStateOf(false) }
-    var hiddenAssets by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val effectsAllowed = !power.isPowerSaveMode && android.provider.Settings.Global.getFloat(context.contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)>0f && android.provider.Settings.Secure.getInt(context.contentResolver,"high_text_contrast_enabled",0)==0
@@ -75,16 +72,9 @@ import java.time.ZoneId
             top.yukonga.miuix.kmp.blur.rememberLayerBackdrop(backgroundColor=MaterialTheme.colorScheme.background) else null
         val pageState=rememberSaveableStateHolder()
         val scrollActivity=remember {PageScrollActivity()}
-        val scroll=remember(tab) { object:NestedScrollConnection {
-            override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset {
-                if(available.y!=0f) scrollActivity.onScroll()
-                if(source==NestedScrollSource.UserInput && kotlin.math.abs(available.y)>2f) {
-                    val hide=available.y<0
-                    when(tab) { 0->hiddenLedger=hide; 1->hiddenStats=hide; else->hiddenAssets=hide }
-                }
-                return Offset.Zero
-            }
-        } }
+        val pageChrome=listOf(rememberPageChromeState(),rememberPageChromeState(),rememberPageChromeState())
+        val chrome=pageChrome[tab]
+        SideEffect {pageChrome.forEach {it.onScroll=scrollActivity::onScroll}}
         Box(Modifier.fillMaxSize()) {
         val hasEditor=editorId!=null || assetId!=null || loanId!=null || showSettings
         Surface(Modifier.fillMaxSize().then(if(hasEditor) Modifier.clearAndSetSemantics {} else Modifier),color=MaterialTheme.colorScheme.background) {
@@ -92,22 +82,20 @@ import java.time.ZoneId
                 // The sampling layer never contains the dock or editor window.
                 ThemeCanvas(Modifier.fillMaxSize().then(if(state.settings.style==AppStyle.GLASS) Modifier.layerBackdrop(backdrop) else Modifier)
                     .then(if(miuixBackdrop!=null) Modifier.miuixLayerBackdrop(miuixBackdrop) else Modifier)) {
-                Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                    val calendarAction:(@Composable ()->Unit)?=if(tab in 0..1) {{
-                        PageCalendarButton(onClick={calendarPage=tab},period=Period.valueOf(if(tab==0) ledgerPeriod else statisticsPeriod),active=if(tab==0) ledgerDate!=null else statisticsDate!=LocalDate.now().toString(),enabled=!state.loading)
-                    }} else null
-                    if(state.settings.style==AppStyle.MIUIX) MiuixPageHeader(listOf(tr("ledger_title"),tr("statistics_title"),tr("assets_title"))[tab],onSettings={showSettings=true},calendarAction=calendarAction)
-                    else Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(listOf(tr("ledger_title"),tr("statistics_title"),tr("assets_title"))[tab],style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                PageChromeLayout(chrome,Modifier.fillMaxSize(),header={
+                    AppPageHeader(listOf(tr("ledger_title"),tr("statistics_title"),tr("assets_title"))[tab]) {
+                        if(tab in 0..1) PageCalendarButton(onClick={calendarPage=tab},
+                            period=Period.valueOf(if(tab==0) ledgerPeriod else statisticsPeriod),
+                            active=if(tab==0) ledgerDate!=null else statisticsDate!=LocalDate.now().toString(),enabled=!state.loading)
+                        AppIconButton(onClick={showSettings=true},modifier=Modifier.testTag("pageSettings")) {
+                            Icon(Icons.Outlined.Settings,tr("settings"),Modifier.size(26.dp))
                         }
-                        calendarAction?.invoke()
-                        AppIconButton(onClick={showSettings=true},modifier=Modifier.testTag("pageSettings")) { Icon(Icons.Outlined.Settings,tr("settings"),Modifier.size(26.dp)) }
                     }
+                }) {
                     when {
                         state.loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { AppLoadingIndicator() }
-                        state.error!=null -> Column(Modifier.padding(24.dp)) { Text(tr.error(state.error!!)); AppButton(tr("retry"),vm::reload) }
-                        else -> Box(Modifier.fillMaxSize().nestedScroll(scroll)) {
+                        state.error!=null -> Column(Modifier.padding(top=LocalPageTopPadding.current).padding(24.dp)) { Text(tr.error(state.error!!)); AppButton(tr("retry"),vm::reload) }
+                        else -> Box(Modifier.fillMaxSize()) {
                             MainTabContent(tab,state.settings.style,LocalMotionEnabled.current,scrollActivity,warmupEnabled=!hasEditor&&!showAbout) {page ->
                             pageState.SaveableStateProvider(page) {
                             when(page) {
@@ -127,9 +115,9 @@ import java.time.ZoneId
                     AppBottomDock(tab,{target->
                         if(tab!=target) {
                             tab=target
-                            when(target) {0->hiddenLedger=false;1->hiddenStats=false;else->hiddenAssets=false}
+                            pageChrome[target].reveal()
                         }
-                    },{editorId="new"},state.settings,backdrop,when(tab){0->hiddenLedger;1->hiddenStats;else->hiddenAssets},Modifier.align(Alignment.BottomCenter),effectsAllowed)
+                    },{editorId="new"},state.settings,backdrop,chrome.hidden,Modifier.align(Alignment.BottomCenter),effectsAllowed)
                 }
             }
         }

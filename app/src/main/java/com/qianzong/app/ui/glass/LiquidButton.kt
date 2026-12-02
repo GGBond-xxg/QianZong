@@ -71,6 +71,9 @@ fun LiquidButton(
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { shape },
+                // Match BondMail: one contrast-aware optical edge, without a cast shadow.
+                highlight = null,
+                shadow = null,
                 effects = {
                     if (effectsEnabled) {
                         vibrancy()
@@ -116,6 +119,7 @@ fun LiquidButton(
                     }
                 }
             )
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha=if(MaterialTheme.colorScheme.surface.luminance()<.5f) .22f else .16f), shape)
             .clickable(
                 enabled = enabled,
                 interactionSource = null,

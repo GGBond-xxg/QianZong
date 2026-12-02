@@ -38,21 +38,19 @@ internal object MiuixAppIcons {
     val inset=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val offset=animateDpAsState(if(hidden) BottomDockDefaults.HiddenDistance+inset else 0.dp,
         tween(if(LocalMotionEnabled.current) 220 else 0),label="miuixDockOffset")
-    val container=modifier.widthIn(max=600.dp).fillMaxWidth().offset {IntOffset(0,offset.value.roundToPx())}
+    val container=modifier.widthIn(max=BottomDockDefaults.MaxWidth).offset {IntOffset(0,offset.value.roundToPx())}
+        .navigationBarsPadding().padding(BottomDockDefaults.OuterPadding).fillMaxWidth()
         .testTag("bottomDock").then(if(hidden) Modifier.clearAndSetSemantics {} else Modifier)
-    Box(container) {
+    Row(container,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(BottomDockDefaults.Gap)) {
         if(Build.VERSION.SDK_INT>=33) {
             GlassNavigationBar(items=items,selectedIndex=selected,onSelect={if(!hidden) onSelect(it)},backdrop=backdrop,
-                modifier=Modifier.fillMaxWidth().padding(horizontal=24.dp).testTag("miuixNavigation"),
-                trailingAction={
-                    GlassFloatingActionButton(onClick={if(!hidden) onAdd()},backdrop=backdrop,size=GlassNavigationBarDefaults.Height,
-                        modifier=Modifier.testTag("addEntry")) {
-                        Icon(MiuixAppIcons.add,tr("add_entry"),tint=MiuixTheme.colorScheme.onPrimary)
-                    }
-                })
+                defaultWindowInsetsPadding=false,height=54.dp,
+                modifier=Modifier.weight(1f).testTag("miuixNavigation"))
+            GlassFloatingActionButton(onClick={if(!hidden) onAdd()},backdrop=backdrop,size=54.dp,
+                modifier=Modifier.testTag("addEntry")) {
+                Icon(MiuixAppIcons.add,tr("add_entry"),tint=MiuixTheme.colorScheme.onPrimary)
+            }
         } else {
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=24.dp,vertical=20.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f)) {
                     FloatingNavigationBar(defaultWindowInsetsPadding=false,modifier=Modifier.fillMaxWidth().testTag("miuixNavigation")) {
                         Row {
@@ -63,25 +61,6 @@ internal object MiuixAppIcons {
                     }
                 }
                 FloatingActionButton(onClick={if(!hidden) onAdd()},modifier=Modifier.testTag("addEntry")) {Icon(MiuixAppIcons.add,tr("add_entry"))}
-            }
         }
     }
-}
-
-@Composable internal fun MiuixPageHeader(title:String,onBack:(()->Unit)?=null,busy:Boolean=false,backTag:String="",onSettings:(()->Unit)?=null,calendarAction:(@Composable ()->Unit)?=null) {
-    val tr=LocalStrings.current
-    SmallTopAppBar(title=title,defaultWindowInsetsPadding=false,
-        navigationIcon={if(onBack!=null) AppIconButton(onBack,Modifier.testTag(backTag),!busy) {
-            Icon(MiuixAppIcons.back,tr("close"),tint=MiuixTheme.colorScheme.onSurface)
-        }},
-        actions={
-            calendarAction?.invoke()
-            if(onSettings!=null) {
-                if(calendarAction!=null) Spacer(Modifier.width(8.dp))
-                AppIconButton(onSettings,Modifier.testTag("pageSettings")) {
-                    Icon(androidx.compose.material.icons.Icons.Outlined.Settings,tr("settings"),Modifier.size(26.dp),tint=MiuixTheme.colorScheme.onSurface)
-                }
-            }
-            if(busy) AppLoadingIndicator(Modifier.padding(end=16.dp).size(24.dp))
-        })
 }

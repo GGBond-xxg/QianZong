@@ -69,7 +69,7 @@ val sponsorshipWallets=listOf(
             AboutShell(tr("about"),onClose) {
                 AboutPanel {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                        Image(painterResource(R.drawable.ic_launcher),null,Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
+                        AppBrandIcon(Modifier.size(64.dp).testTag("aboutBrand"))
                         Column {Text(tr("app_name"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("V${BuildConfig.VERSION_NAME}",style=MaterialTheme.typography.bodyMedium)}
                     }
                     Text(tr("about_tagline"),Modifier.padding(top=8.dp))
@@ -132,13 +132,16 @@ val sponsorshipWallets=listOf(
 
 @Composable private fun AboutShell(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     PredictivePage(false,false,onClose) {close->ThemeCanvas(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            if(LocalAppStyle.current==AppStyle.MIUIX) MiuixPageHeader(title,close,backTag="aboutBack")
-            else Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                AppIconButton(close,modifier=Modifier.testTag("aboutBack")) {Icon(Icons.AutoMirrored.Outlined.ArrowBack,LocalStrings.current("close"))}
-                Text(title,Modifier.padding(start=6.dp),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        val chrome=rememberPageChromeState()
+        val scroll=rememberScrollState()
+        ObservePageScroll(scroll,chrome)
+        PageChromeLayout(chrome,Modifier.fillMaxSize().navigationBarsPadding(),
+            header={AppPageHeader(title,onBack=close,backTag="aboutBack")}) {
+            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
+                Column(Modifier.widthIn(max=640.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=16.dp)
+                    .padding(top=LocalPageTopPadding.current+8.dp,bottom=24.dp).testTag("aboutScroll"),
+                    verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
             }
-            Column(Modifier.widthIn(max=640.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).padding(horizontal=16.dp).padding(top=8.dp,bottom=24.dp).testTag("aboutScroll"),verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
         }
     }}
 }
