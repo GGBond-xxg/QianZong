@@ -5,7 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class LedgerStore(context: Context, databaseName: String = "qianzong.db") : SQLiteOpenHelper(context, databaseName, null, 9) {
+class LedgerStore(context: Context, databaseName: String = "qianzong.db") : SQLiteOpenHelper(context, databaseName, null, 10) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE entries(id TEXT PRIMARY KEY, income INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>0), currency TEXT NOT NULL, rate INTEGER NOT NULL CHECK(rate>0), base_amount INTEGER NOT NULL CHECK(base_amount>=0), category TEXT NOT NULL, time INTEGER NOT NULL, note TEXT NOT NULL, photo TEXT NOT NULL)")
         db.execSQL("CREATE INDEX entries_time ON entries(time DESC)")
@@ -21,6 +21,7 @@ class LedgerStore(context: Context, databaseName: String = "qianzong.db") : SQLi
         addQuoteVerification(db)
         addInvestmentEntries(db)
         addTransfersAndCategoryManagement(db)
+        addLoanDetails(db)
     }
     private fun addQuoteColumns(db:SQLiteDatabase) {
         db.execSQL("ALTER TABLE settings ADD COLUMN api_url TEXT NOT NULL DEFAULT 'https://eurit.eu.cc'")
@@ -71,7 +72,13 @@ class LedgerStore(context: Context, databaseName: String = "qianzong.db") : SQLi
         add("entries","transfer_amount","INTEGER NOT NULL DEFAULT 0")
         add("entries","transfer_currency","TEXT NOT NULL DEFAULT ''")
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if(oldVersion<2) addQuoteColumns(db);if(oldVersion<3) addLanguageColumn(db);if(oldVersion<4) addCategories(db);if(oldVersion<5) addPortfolioSettings(db);if(oldVersion<6) addCashAndLoans(db);if(oldVersion<7) addQuoteVerification(db);if(oldVersion<8) addInvestmentEntries(db);if(oldVersion<9) addTransfersAndCategoryManagement(db) }
+    private fun addLoanDetails(db:SQLiteDatabase) {
+        listOf("loans" to listOf("note"),"loan_events" to listOf("note","photo","cash_id")).forEach {(table,columns)->
+            val existing=db.rawQuery("PRAGMA table_info($table)",null).use {c->buildSet {while(c.moveToNext()) add(c.getString(1))}}
+            columns.filterNot {it in existing}.forEach {db.execSQL("ALTER TABLE $table ADD COLUMN $it TEXT NOT NULL DEFAULT ''")}
+        }
+    }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if(oldVersion<2) addQuoteColumns(db);if(oldVersion<3) addLanguageColumn(db);if(oldVersion<4) addCategories(db);if(oldVersion<5) addPortfolioSettings(db);if(oldVersion<6) addCashAndLoans(db);if(oldVersion<7) addQuoteVerification(db);if(oldVersion<8) addInvestmentEntries(db);if(oldVersion<9) addTransfersAndCategoryManagement(db);if(oldVersion<10) addLoanDetails(db) }
     fun categories():List<Category> = readableDatabase.rawQuery("SELECT id,income,name,deleted FROM categories ORDER BY rowid",null).use {c->buildList {
         while(c.moveToNext()) add(Category(c.getString(0),c.getInt(1)==1,c.getString(2),c.getInt(3)==1))
     }}
@@ -163,6 +170,7 @@ class LedgerStore(context: Context, databaseName: String = "qianzong.db") : SQLi
     }
     fun deleteAsset(id: String) {
         require(entries().none {it.cashAccountId==id || it.transferAccountId==id}) {"error_cash_linked"}
+        require(loanEvents().none {it.cashAccountId==id}) {"error_cash_linked"}
         require(entries().none {it.investmentId==id}) {"error_investment_linked"}
         writableDatabase.delete("assets","id=?",arrayOf(id))
     }
@@ -239,7 +247,7 @@ class LedgerStore(context: Context, databaseName: String = "qianzong.db") : SQLi
             val byQuantity=asset.quantity.isNotBlank()
             var delta=0L
             events.forEach {(entry,direction)->
-                require(entry.investmentQuantity.isNotBlank()==byQuantity) {"error_investment_linked"}
+                require(!byQuantity || entry.investmentQuantity.isNotBlank()) {"error_investment_linked"}
                 val value=if(byQuantity) NativeCore.amount(entry.investmentQuantity,8) else entry.investmentAmount.also {require(it>0) {"error_asset_value"}}
                 delta=Math.addExact(delta,Math.multiplyExact(value,(if(entry.income) -direction else direction).toLong()))
             }
@@ -254,17 +262,18 @@ class LedgerStore(context: Context, databaseName: String = "qianzong.db") : SQLi
         }
     }
     fun loans():List<Loan> = readableDatabase.rawQuery("SELECT * FROM loans ORDER BY time DESC",null).use {c->buildList {
-        while(c.moveToNext()) add(Loan(c.getString(0),c.getString(1),c.getInt(2)==1,c.getString(3),c.getLong(4),c.getString(5)))
+        while(c.moveToNext()) add(Loan(c.getString(0),c.getString(1),c.getInt(2)==1,c.getString(3),c.getLong(4),c.getString(5),c.getString(6)))
     }}
     fun loanEvents():List<LoanEvent> = readableDatabase.rawQuery("SELECT * FROM loan_events ORDER BY time DESC,rowid DESC",null).use {c->buildList {
-        while(c.moveToNext()) add(LoanEvent(c.getString(0),c.getString(1),c.getInt(2)==1,c.getLong(3),c.getLong(4),c.getLong(5)))
+        while(c.moveToNext()) add(LoanEvent(c.getString(0),c.getString(1),c.getInt(2)==1,c.getLong(3),c.getLong(4),c.getLong(5),c.getString(6),c.getString(7),c.getString(8)))
     }}
-    fun createLoan(loan:Loan,principal:Long)=transaction {
+    fun createLoan(loan:Loan,principal:Long,cashAccountId:String="")=transaction {
         require(loan.name.isNotBlank() && loan.currency in currencies && principal>0) {"error_loan"}
+        require(loan.name.length<=80 && loan.note.length<=1000) {"error_loan"}
         writableDatabase.insertOrThrow("loans",null,ContentValues().apply {
-            put("id",loan.id);put("name",loan.name);put("borrowed",if(loan.borrowed) 1 else 0);put("currency",loan.currency);put("time",loan.time);put("photo",loan.photo)
+            put("id",loan.id);put("name",loan.name);put("borrowed",if(loan.borrowed) 1 else 0);put("currency",loan.currency);put("time",loan.time);put("photo",loan.photo);put("note",loan.note)
         })
-        recordLoanEvent(LoanEvent(loanId=loan.id,repayment=false,principal=principal,time=loan.time))
+        recordLoanEvent(LoanEvent(loanId=loan.id,repayment=false,principal=principal,time=loan.time,note=loan.note,photo=loan.photo,cashAccountId=cashAccountId))
     }
     fun recordLoanEvent(event:LoanEvent)=transaction {
         val loan=loans().find {it.id==event.loanId}?:error("error_loan")
@@ -277,11 +286,21 @@ class LedgerStore(context: Context, databaseName: String = "qianzong.db") : SQLi
         NativeCore.total((events+event).map {it.interest})
         NativeCore.total((events+event).filter {it.repayment}.map {it.principal})
         Math.addExact(event.principal,event.interest)
+        require(event.note.length<=1000) {"error_loan"}
+        if(event.cashAccountId.isNotBlank()) {
+            val account=assets().find {it.id==event.cashAccountId}
+            require(account!=null && account.kind==AssetKind.CASH && account.currency==loan.currency) {"error_cash_currency"}
+            adjustCash(listOf(event.cashAccountId to loanCashDelta(loan,event)))
+            NativeCore.total(assets().map {it.baseAmount})
+        }
         writableDatabase.insertOrThrow("loan_events",null,ContentValues().apply {
-            put("id",event.id);put("loan_id",event.loanId);put("repayment",if(event.repayment) 1 else 0);put("principal",event.principal);put("interest",event.interest);put("time",event.time)
+            put("id",event.id);put("loan_id",event.loanId);put("repayment",if(event.repayment) 1 else 0);put("principal",event.principal);put("interest",event.interest);put("time",event.time);put("note",event.note);put("photo",event.photo);put("cash_id",event.cashAccountId)
         })
     }
     fun deleteLoan(id:String)=transaction {
+        val loan=loans().find {it.id==id}?:return@transaction
+        adjustCash(loanEvents().filter {it.loanId==id}.map {it.cashAccountId to Math.negateExact(loanCashDelta(loan,it))})
+        NativeCore.total(assets().map {it.baseAmount})
         writableDatabase.delete("loan_events","loan_id=?",arrayOf(id))
         writableDatabase.delete("loans","id=?",arrayOf(id))
     }

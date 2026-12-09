@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -65,7 +64,7 @@ val sponsorshipWallets=listOf(
     }
     fun open(url:String) {runCatching {context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure {Toast.makeText(context,tr("about_link_failed"),Toast.LENGTH_LONG).show()}}
     Box {
-        Box(if(page!=null||license!=null) Modifier.clearAndSetSemantics {} else Modifier) {
+        PageLayer(active=page==null&&license==null) {
             AboutShell(tr("about"),onClose) {
                 AboutPanel {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -98,7 +97,7 @@ val sponsorshipWallets=listOf(
             }
         }
         page?.let {current->key(current) {
-            Box(if(license!=null) Modifier.clearAndSetSemantics {} else Modifier) {
+            PageLayer(active=license==null) {
                 AboutShell(tr(current),{page=null}) {
                     when(current) {
                         "about_sponsor"->SponsorContent()

@@ -19,7 +19,7 @@ class QuoteIntegrationTest {
                 store.writableDatabase.version=6
             }
             LedgerStore(context,name).use {store ->
-                assertEquals(9,store.readableDatabase.version)
+                assertEquals(10,store.readableDatabase.version)
                 assertEquals(100L,store.entries().single().amount)
                 assertEquals(60,store.settings().refreshMinutes)
                 assertFalse(store.settings().refreshOnOpen)

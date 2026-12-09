@@ -199,14 +199,15 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
     }
 }
 @Composable fun AppField(value:String,onValueChange:(String)->Unit,label:String,modifier:Modifier=Modifier,keyboardOptions:KeyboardOptions=KeyboardOptions.Default,singleLine:Boolean=true,secret:Boolean=false,supportingText:String?=null) {
+    val compact=LocalCompactForms.current
     val transformation=if(secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None
     val field:@Composable ()->Unit={
     when(LocalAppStyle.current) {
         AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.TextField(value=value,onValueChange=onValueChange,label=label,modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine)
         AppStyle.MATERIAL -> OutlinedTextField(value=value,onValueChange=onValueChange,label={Text(label)},modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine,shape=RoundedCornerShape(16.dp))
-        AppStyle.GLASS -> BasicTextField(value,onValueChange,modifier.fillMaxWidth().heightIn(min=64.dp).glassSurface(RoundedCornerShape(16.dp)).padding(16.dp),
+        AppStyle.GLASS -> BasicTextField(value,onValueChange,modifier.fillMaxWidth().heightIn(min=if(compact) 56.dp else 64.dp).glassSurface(RoundedCornerShape(16.dp)).padding(if(compact) 14.dp else 16.dp),
             textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine,cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
-            decorationBox={inner->Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant);inner()}})
+            decorationBox={inner->Column(verticalArrangement=Arrangement.spacedBy(if(compact) 4.dp else 6.dp)) {Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant);inner()}})
     }
     }
     if(supportingText==null) field() else Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {

@@ -124,7 +124,7 @@ import java.time.ZoneId
         if(editorId!=null) key(editorId) { EntryEditor(state.entries.find { it.id==editorId },state.settings,vm,onClose={editorId=null}) }
         if(assetId!=null) key(assetId) { AssetEditor(state.assets.find { it.id==assetId },state.settings,vm,onClose={assetId=null}) }
         if(loanId!=null) key(loanId) {LoanPage(loanId!!,state,vm) {loanId=null}}
-        if(showSettings) Box(if(showAbout) Modifier.clearAndSetSemantics {} else Modifier) {SettingsEditor(state,vm,onAbout={showAbout=true}) {showSettings=false}}
+        if(showSettings) PageLayer(active=!showAbout) {SettingsEditor(state,vm,onAbout={showAbout=true}) {showSettings=false}}
         if(showAbout) AboutPages(onClose={showAbout=false})
         val entryDates=remember(state.entries) {state.entries.map {Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate()}.toSet()}
         run {

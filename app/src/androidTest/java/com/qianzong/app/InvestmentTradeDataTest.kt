@@ -72,6 +72,24 @@ class InvestmentTradeDataTest {
         vm.deleteEntries(setOf("buy","sell"))
         assertEquals(50000L,vm.state.value.assets.first {it.id=="gold"}.amount)
     }}
+    @Test fun valueOnlyHoldingsRetainExecutionQuantityAndPriceWithoutInventingHoldings()=runBlocking {fixture {vm,db->
+        val original=Asset(id="manual",name="gold",category="其他资产",currency="CNY",amount=50000,rate=100000000,baseAmount=50000)
+        vm.save(original);vm.save(cash())
+        vm.saveInvestmentEntry(entry("quantity-buy"),InvestmentTradeDraft(original,false,"2.5","12.34",""))
+        assertEquals(53085L,vm.state.value.assets.first {it.id==original.id}.amount)
+        assertEquals("",vm.state.value.assets.first {it.id==original.id}.quantity)
+        assertEquals(96915L,vm.state.value.assets.first {it.id=="cash"}.amount)
+        LedgerStore(app,db).use {store->
+            assertEquals("2.50000000",store.entries().single().investmentQuantity)
+            assertEquals("12.34",store.entries().single().investmentPrice)
+        }
+        vm.saveInvestmentEntry(entry("quantity-sale",true),InvestmentTradeDraft(original,false,"1.25","13.2",""))
+        assertEquals(51435L,vm.state.value.assets.first {it.id==original.id}.amount)
+        assertEquals(98565L,vm.state.value.assets.first {it.id=="cash"}.amount)
+        vm.deleteEntries(setOf("quantity-buy","quantity-sale"))
+        assertEquals(50000L,vm.state.value.assets.first {it.id==original.id}.amount)
+        assertEquals(100000L,vm.state.value.assets.first {it.id=="cash"}.amount)
+    }}
     @Test fun failedSavesRollBackNewAssetsAndCash()=runBlocking {fixture {vm,db ->
         rejected {vm.saveInvestmentEntry(entry("buy",cashId="new"),InvestmentTradeDraft(stock(),true,"2","10","",newCash=cash("new",0)))}
         LedgerStore(app,db).use {assertTrue(it.assets().isEmpty());assertTrue(it.entries().isEmpty())}
@@ -80,6 +98,46 @@ class InvestmentTradeDataTest {
         try {vm.saveInvestmentEntry(entry("buy"),InvestmentTradeDraft(stock(),true,"2","10",""));fail()} catch(_:android.database.sqlite.SQLiteException) {}
         LedgerStore(app,db).use {assertEquals(1,it.assets().size);assertEquals(100000L,it.assets().single().amount);assertTrue(it.entries().isEmpty())}
     }}
+    @Test fun actualCashIsIndependentOfTradeValueAndEditsAndDeletionStayAtomic()=runBlocking {fixture {vm,db->
+        vm.save(cash(amount=1000000))
+        val holding=stock().copy(quantity="2000",unitPrice="1",amount=200000,baseAmount=1400000)
+        vm.save(holding)
+        vm.saveInvestmentEntry(entry("actual-buy"),InvestmentTradeDraft(holding,false,"1000","1","",actualCashAmount="7025.50"))
+        assertEquals(297450L,vm.state.value.assets.first {it.id=="cash"}.amount)
+        assertEquals("3000.00000000",vm.state.value.assets.first {it.id==holding.id}.quantity)
+        vm.saveInvestmentEntry(entry("actual-sell",true),InvestmentTradeDraft(holding,false,"500","1","",actualCashAmount="3501"))
+        assertEquals(647550L,vm.state.value.assets.first {it.id=="cash"}.amount)
+        vm.saveInvestmentEntry(entry("actual-buy"),InvestmentTradeDraft(holding,false,"1000","1","",actualCashAmount="7000"))
+        assertEquals(650100L,vm.state.value.assets.first {it.id=="cash"}.amount)
+        assertEquals("2500.00000000",vm.state.value.assets.first {it.id==holding.id}.quantity)
+        LedgerStore(app,db).use {store->
+            val buy=store.entries().first {it.id=="actual-buy"}
+            assertEquals(700000L,buy.amount);assertEquals(100000L,buy.investmentAmount)
+            assertEquals("7.00000000",buy.settlementRate)
+        }
+        rejected {vm.saveInvestmentEntry(entry("too-much"),InvestmentTradeDraft(holding,false,"1","1","",actualCashAmount="999999"))}
+        assertEquals(2,vm.state.value.entries.size)
+        assertEquals(650100L,vm.state.value.assets.first {it.id=="cash"}.amount)
+        vm.deleteEntries(setOf("actual-buy","actual-sell"))
+        assertEquals(1000000L,vm.state.value.assets.first {it.id=="cash"}.amount)
+        assertEquals("2000.00000000",vm.state.value.assets.first {it.id==holding.id}.quantity)
+    }}
+    @Test fun explicitCashWorksOfflineAndSupportsSameCurrencyFees()=runBlocking {
+        val offline=object:AssetQuotes {
+            override suspend fun price(category:String,symbol:String,currency:String,unit:String):Quote=error("Unexpected price request")
+            override suspend fun fx(from:String,to:String):Quote=error("Unexpected FX request")
+        }
+        val cross=resolveInvestmentTrade(entry("cross"),InvestmentTradeDraft(stock(),true,"1000","1","",actualCashAmount="7050.25"),"CNY",offline)
+        assertEquals(705025L,cross.entry.amount);assertEquals(100000L,cross.entry.investmentAmount)
+        assertEquals("7.05025000",cross.entry.settlementRate)
+        val local=stock().copy(currency="CNY",rate=100000000)
+        listOf(false,true).forEach {income->
+            val result=resolveInvestmentTrade(entry("local",income),InvestmentTradeDraft(local,false,"2","10","",actualCashAmount=if(income) "19.5" else "20.5"),"CNY",offline)
+            assertEquals(if(income) 1950L else 2050L,result.entry.amount)
+            assertEquals(2000L,result.entry.investmentAmount)
+        }
+        rejected {resolveInvestmentTrade(entry("zero"),InvestmentTradeDraft(local,false,"2","10","",actualCashAmount="0"),"CNY",offline)}
+    }
     @Test fun editsAndDeletesCannotInvalidateLaterSalesAndBaseChangeDoesNotReplay()=runBlocking {fixture {vm,_ ->
         vm.save(cash())
         vm.saveInvestmentEntry(entry("buy"),InvestmentTradeDraft(stock(),true,"2","10",""))
@@ -110,12 +168,14 @@ class InvestmentTradeDataTest {
         SQLiteDatabase.openOrCreateDatabase(file,null).use {db ->
             db.execSQL("CREATE TABLE entries(id TEXT PRIMARY KEY,income INTEGER,amount INTEGER,currency TEXT,rate INTEGER,base_amount INTEGER,category TEXT,time INTEGER,note TEXT,photo TEXT,cash_id TEXT)")
             db.execSQL("CREATE TABLE categories(id TEXT PRIMARY KEY,income INTEGER NOT NULL,name TEXT NOT NULL,normalized_name TEXT NOT NULL,UNIQUE(income,normalized_name))")
+            db.execSQL("CREATE TABLE loans(id TEXT PRIMARY KEY,name TEXT NOT NULL,borrowed INTEGER NOT NULL,currency TEXT NOT NULL,time INTEGER NOT NULL,photo TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE loan_events(id TEXT PRIMARY KEY,loan_id TEXT NOT NULL,repayment INTEGER NOT NULL,principal INTEGER NOT NULL,interest INTEGER NOT NULL,time INTEGER NOT NULL)")
             db.execSQL("INSERT INTO entries VALUES('old',0,1234,'CNY',100000000,1234,'吃饭',1,'kept','','')")
             db.version=7
         }
         try {LedgerStore(app,name).use {store ->
             val entry=store.entries().single();assertEquals(1234L,entry.amount);assertEquals("kept",entry.note)
-            assertEquals("",entry.investmentId);assertEquals(0L,entry.investmentAmount);assertEquals(9,store.readableDatabase.version)
+            assertEquals("",entry.investmentId);assertEquals(0L,entry.investmentAmount);assertEquals(10,store.readableDatabase.version)
         }} finally {app.deleteDatabase(name)}
     }
 }

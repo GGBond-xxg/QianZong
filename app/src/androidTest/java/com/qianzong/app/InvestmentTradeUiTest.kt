@@ -55,6 +55,8 @@ class InvestmentTradeUiTest {
                 androidx.test.espresso.Espresso.closeSoftKeyboard()
                 rule.onNodeWithTag("tradeFetchPrice").performScrollTo().performClick()
                 rule.waitUntil(5000) {rule.onNodeWithTag("tradePrice").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text=="10"}
+                rule.onNodeWithTag("tradePrice").performScrollTo().performTextReplacement("10.25")
+                androidx.test.espresso.Espresso.closeSoftKeyboard()
                 snapshot("${style.name}-buy")
                 val cash=vm.state.value.assets.first {it.id=="cash"}
                 choose("cashAccountSelector","银行卡 · ${money(cash.amount,cash.currency)}")
@@ -63,12 +65,17 @@ class InvestmentTradeUiTest {
                 rule.waitUntil(5000) {rule.onAllNodesWithTag("editorScroll").fetchSemanticsNodes().isEmpty()}
                 val asset=vm.state.value.assets.first {it.symbol==symbol}
                 assertEquals("2.00000000",asset.quantity)
-                assertEquals(cash.amount-14000,vm.state.value.assets.first {it.id=="cash"}.amount)
+                assertEquals(cash.amount-14350,vm.state.value.assets.first {it.id=="cash"}.amount)
+                assertEquals("10.25",vm.state.value.entries.first {it.investmentId==asset.id}.investmentPrice)
                 rule.onNodeWithTag("addEntry").performClick()
                 rule.onNodeWithText("收入").performClick()
                 choose("categorySelector","理财卖出")
                 choose("tradeAssetSelector","$symbol · USD")
                 rule.onNodeWithTag("tradeQuantity").performScrollTo().performTextInput("0.5")
+                androidx.test.espresso.Espresso.closeSoftKeyboard()
+                rule.onNodeWithTag("tradeFetchPrice").performScrollTo().performClick()
+                rule.waitUntil(5000) {rule.onNodeWithTag("tradePrice").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text=="10"}
+                rule.onNodeWithTag("tradePrice").performScrollTo().performTextReplacement("11.5")
                 androidx.test.espresso.Espresso.closeSoftKeyboard()
                 choose("cashAccountSelector","新增现金账户")
                 rule.onNodeWithTag("tradeCashName").performScrollTo().performTextInput("卖出账户$index")
@@ -77,8 +84,17 @@ class InvestmentTradeUiTest {
                 rule.onNodeWithTag("saveEntry").performScrollTo().performClick()
                 rule.waitUntil(5000) {vm.state.value.assets.any {it.name=="卖出账户$index"}}
                 rule.waitUntil(5000) {rule.onAllNodesWithTag("editorScroll").fetchSemanticsNodes().isEmpty()}
-                assertEquals(500L,vm.state.value.assets.first {it.name=="卖出账户$index"}.amount)
+                assertEquals(575L,vm.state.value.assets.first {it.name=="卖出账户$index"}.amount)
                 assertEquals("1.50000000",vm.state.value.assets.first {it.id==asset.id}.quantity)
+                rule.onNodeWithTag("addEntry").performClick()
+                choose("categorySelector","理财买入")
+                choose("tradeAssetSelector","支付宝进阶黄金 · CNY")
+                rule.onNodeWithTag("tradeQuantity").performScrollTo().performTextInput("1")
+                rule.onNodeWithTag("tradePrice").performScrollTo().performTextInput("2.5")
+                androidx.test.espresso.Espresso.closeSoftKeyboard()
+                rule.onNodeWithTag("saveEntry").performScrollTo().performClick()
+                rule.waitUntil(5000) {vm.state.value.assets.first {it.id=="gold"}.amount==3774832L+(index+1)*250}
+                rule.waitUntil(5000) {rule.onAllNodesWithTag("editorScroll").fetchSemanticsNodes().isEmpty()}
             }
         } catch(e:Throwable) {snapshot("failure");throw e}
         finally {rule.runOnIdle {owner.clear()};rule.activity.deleteDatabase(db)}

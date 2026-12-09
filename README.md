@@ -1,6 +1,6 @@
 # 钱踪 · QianZong
 
-一款本地优先的 Android 多币种记账与资产管理应用。当前版本为 **v1.0.8**，首个公开版本为 v1.0.0。
+一款本地优先的 Android 多币种记账与资产管理应用。当前版本为 **v1.0.9**，首个公开版本为 v1.0.0。
 
 [下载安装包](https://github.com/GGBond-xxg/QianZong/releases/latest) · [反馈问题](https://github.com/GGBond-xxg/QianZong/issues)
 
@@ -9,9 +9,12 @@
 - 收入、支出、分类管理、图片凭证、筛选与收支统计。
 - 首页与统计独立的日／周／月／年日历筛选，有账单的日期、月份和年份显示圆点提示。
 - 现金账户、理财持仓、账户划转、理财买卖和借贷记录。
+- 新借贷、追加、还款和结清支持备注、图片凭证及同币种现金账户联动，显示操作后的余额。
+- 理财买卖支持数量 × 成交单价、账户实际扣款／到账金额；报价和结算估算均可手动修改，也兼容只按金额记录的持仓。
 - 多币种记账、汇率缓存、切换本位币时按当前汇率重算历史账单与资产。
 - 自建行情服务连接测试、持仓报价刷新和前台定时刷新。
 - Material 3（壁纸动态取色或自选主题色）、MIUIX、Liquid Glass 三种界面。
+- 收支、划转、借贷及资产编辑使用紧凑表单：相关字段并排、说明可展开，窄屏与大字号自动改为纵排。
 - 简体中文、繁体中文和英文，明暗外观。
 - 关于页面、离线开源许可、隐私说明，以及 GitHub Releases 检查更新、下载和安装入口。
 
@@ -19,7 +22,7 @@
 
 Android 8.0（API 26）及以上；APK 包含 arm64-v8a 和 x86_64。
 
-从 Releases 下载 `qianzong-1.0.8.apk`。安装时按 Android 提示允许此来源安装应用。应用内从 **设置 → 关于 → 软件版本** 检查后续版本，下载完成后交给系统安装器确认安装。
+从 Releases 下载 `qianzong-1.0.9.apk`。安装时按 Android 提示允许此来源安装应用。应用内从 **设置 → 关于 → 软件版本** 检查后续版本，下载完成后交给系统安装器确认安装。
 
 应用只接受本仓库正式 Release 中命名匹配的 APK，并核对 GitHub 提供的 SHA-256、包名、版本和当前安装的签名。GitHub 无法访问时可稍后重试。升级请覆盖安装，勿先卸载；卸载会删除本地账本。
 
@@ -43,6 +46,8 @@ python scripts/validate-i18n.py
 ```
 
 调试包输出至 `dist/`。原生 Rust 计算库会在 Gradle 构建前编译。
+
+`scripts/test-device.ps1` 完成后会将测试截图归档到电脑的 `build/device-test-artifacts/`，再清理手机上的测试截图、临时账本及 instrumentation 测试包；真实账本与凭证保留。手动验证后也可运行 `scripts/cleanup-device-tests.ps1 -RemoveTestPackage`。
 
 正式签名：复制 `signing.properties.example` 为本机 `signing.properties`，填写自己的签名文件和凭据，再执行：
 

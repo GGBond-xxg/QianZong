@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -137,15 +138,19 @@ import java.time.*
     }
 }
 
-@Composable fun DateTimeControls(time:Long,onTimeChange:(Long)->Unit) {
+@Composable fun DateTimeControls(time:Long,onTimeChange:(Long)->Unit,compact:Boolean=false) {
     val tr=LocalStrings.current
     val dt=Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
     var dateOpen by rememberSaveable {mutableStateOf(false)}
     var timeOpen by rememberSaveable {mutableStateOf(false)}
     var hour by remember(timeOpen) {mutableStateOf(dt.hour.toString().padStart(2,'0'))}
     var minute by remember(timeOpen) {mutableStateOf(dt.minute.toString().padStart(2,'0'))}
-    AppSecondaryButton({dateOpen=true},Modifier.fillMaxWidth()) {Icon(Icons.Outlined.CalendarMonth,null);Spacer(Modifier.width(8.dp));Text(tr("date_value" ,dt.toLocalDate()))}
-    AppSecondaryButton({timeOpen=true},Modifier.fillMaxWidth()) {Icon(Icons.Outlined.Schedule,null);Spacer(Modifier.width(8.dp));Text(tr("time_value").format(dt.hour,dt.minute))}
+    if(compact) CompactFormRow({modifier->AppSecondaryButton({dateOpen=true},modifier) {Icon(Icons.Outlined.CalendarMonth,tr("choose_date"));Spacer(Modifier.width(6.dp));Text(dt.toLocalDate().toString(),Modifier.testTag("tradeDateValue"),maxLines=1,softWrap=false)}},
+        {modifier->AppSecondaryButton({timeOpen=true},modifier) {Icon(Icons.Outlined.Schedule,tr("choose_time"));Spacer(Modifier.width(6.dp));Text("%02d:%02d".format(dt.hour,dt.minute),maxLines=1,softWrap=false)}},firstWeight=1.5f)
+    else {
+        AppSecondaryButton({dateOpen=true},Modifier.fillMaxWidth()) {Icon(Icons.Outlined.CalendarMonth,null);Spacer(Modifier.width(8.dp));Text(tr("date_value" ,dt.toLocalDate()))}
+        AppSecondaryButton({timeOpen=true},Modifier.fillMaxWidth()) {Icon(Icons.Outlined.Schedule,null);Spacer(Modifier.width(8.dp));Text(tr("time_value").format(dt.hour,dt.minute))}
+    }
     AppDatePicker(dateOpen,dt.toLocalDate(),{dateOpen=false}) {day->
         onTimeChange(day.atTime(dt.toLocalTime()).atZone(dt.zone).toInstant().toEpochMilli());dateOpen=false
     }

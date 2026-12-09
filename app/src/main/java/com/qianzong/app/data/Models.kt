@@ -86,7 +86,9 @@ data class Totals(val income: Long, val expense: Long) { val balance get() = inc
 fun totals(entries: List<Entry>) = Totals(NativeCore.total(entries.filter { it.income && !it.isTransfer }.map { it.baseAmount }), NativeCore.total(entries.filter { !it.income && !it.isTransfer }.map { it.baseAmount }))
 
 enum class AssetKind(val labelKey:String) { CASH("cash_assets"), INVESTMENT("investment_assets") }
-data class Loan(val id:String=UUID.randomUUID().toString(),val name:String,val borrowed:Boolean=true,val currency:String,val time:Long=System.currentTimeMillis(),val photo:String="")
-data class LoanEvent(val id:String=UUID.randomUUID().toString(),val loanId:String,val repayment:Boolean,val principal:Long,val interest:Long=0,val time:Long=System.currentTimeMillis())
+data class Loan(val id:String=UUID.randomUUID().toString(),val name:String,val borrowed:Boolean=true,val currency:String,val time:Long=System.currentTimeMillis(),val photo:String="",val note:String="")
+data class LoanEvent(val id:String=UUID.randomUUID().toString(),val loanId:String,val repayment:Boolean,val principal:Long,val interest:Long=0,val time:Long=System.currentTimeMillis(),
+    val note:String="",val photo:String="",val cashAccountId:String="")
+fun loanCashDelta(loan:Loan,event:LoanEvent):Long = Math.multiplyExact(Math.addExact(event.principal,event.interest),if(loan.borrowed!=event.repayment) 1L else -1L)
 fun loanOutstanding(events:List<LoanEvent>):Long=events.fold(0L) {balance,event -> Math.addExact(balance,if(event.repayment) -event.principal else event.principal)}
 fun nonnegativeAmount(text:String,currency:String):Long=NativeCore.parse(text.trim(),decimals(currency)).also {require(it>=0) {"error_nonnegative"}}

@@ -2,7 +2,8 @@ package com.qianzong.app.data
 
 data class InvestmentTradeDraft(
     val asset:Asset, val isNew:Boolean, val quantity:String, val price:String, val value:String,
-    val settlementRate:String = "", val baseRate:String = "", val newCash:Asset? = null
+    val settlementRate:String = "", val baseRate:String = "", val newCash:Asset? = null,
+    val actualCashAmount:String = ""
 )
 data class ResolvedInvestmentTrade(val entry:Entry,val newAssets:List<Asset>)
 
@@ -18,7 +19,7 @@ suspend fun resolveInvestmentTrade(entry:Entry,draft:InvestmentTradeDraft,base:S
         }
     }
     val asset=draft.asset
-    val byQuantity=asset.quantity.isNotBlank()
+    val byQuantity=asset.quantity.isNotBlank() || draft.quantity.isNotBlank()
     val quantity=if(byQuantity) NativeCore.amount(draft.quantity,8) else null
     val quote=if(byQuantity && draft.price.isBlank()) {
         require(asset.category!="其他资产") {"error_manual_asset"}
@@ -29,8 +30,12 @@ suspend fun resolveInvestmentTrade(entry:Entry,draft:InvestmentTradeDraft,base:S
     val tradeValue=if(quantity!=null) NativeCore.convert(NativeCore.amount(price,8),8,decimals(asset.currency),quantity)
         else NativeCore.amount(draft.value,decimals(asset.currency))
     require(tradeValue>0) {"error_asset_value"}
-    val settlement=fx(asset.currency,entry.currency,draft.settlementRate)
-    val cashAmount=NativeCore.converted(tradeValue,asset.currency,entry.currency,settlement).second
+    val actual=draft.actualCashAmount.takeIf {it.isNotBlank()}?.let {NativeCore.amount(it,decimals(entry.currency))}
+    val settlement=if(actual!=null && asset.currency!=entry.currency) {
+        java.math.BigDecimal.valueOf(actual,decimals(entry.currency)).divide(java.math.BigDecimal.valueOf(tradeValue,decimals(asset.currency)),8,java.math.RoundingMode.HALF_UP)
+            .toPlainString().also {NativeCore.amount(it,8)}
+    } else if(actual!=null) "1" else fx(asset.currency,entry.currency,draft.settlementRate)
+    val cashAmount=actual?:NativeCore.converted(tradeValue,asset.currency,entry.currency,settlement).second
     require(cashAmount>0) {"error_asset_value"}
     val entryRate=fx(entry.currency,base,draft.baseRate)
     val (rate,baseAmount)=NativeCore.converted(cashAmount,entry.currency,base,entryRate)

@@ -99,7 +99,7 @@ class CashTransferDataTest {
                 store.writableDatabase.version=8
             }
             LedgerStore(context,db).use {store ->
-                assertEquals(9,store.readableDatabase.version)
+                assertEquals(10,store.readableDatabase.version)
                 assertFalse(store.entries().single().isTransfer)
                 assertFalse(store.categories().single().deleted)
                 assertEquals(10000L,store.assets().single().amount)

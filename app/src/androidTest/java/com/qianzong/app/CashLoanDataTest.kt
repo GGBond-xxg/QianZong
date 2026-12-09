@@ -97,7 +97,7 @@ class CashLoanDataTest {
                 db.version=5
             }
             LedgerStore(app,target).use {store ->
-                assertEquals(9,store.writableDatabase.version)
+                assertEquals(10,store.writableDatabase.version)
                 assertEquals("",store.entries().single().cashAccountId)
                 assertEquals(AssetKind.INVESTMENT,store.assets().single().kind)
                 assertEquals(100L,store.assets().single().amount)

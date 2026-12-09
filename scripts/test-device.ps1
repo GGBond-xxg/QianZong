@@ -21,5 +21,6 @@ try {
     $result | Tee-Object -FilePath (Join-Path $projectRoot 'device-tests.log')
     if (($result -join "`n") -notmatch 'OK \(\d+ tests?\)') { throw 'Device tests did not pass; see device-tests.log.' }
 } finally {
+    if ($DeviceId) { & (Join-Path $PSScriptRoot 'cleanup-device-tests.ps1') -DeviceId $DeviceId -RemoveTestPackage }
     Pop-Location
 }

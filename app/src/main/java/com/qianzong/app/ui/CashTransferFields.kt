@@ -45,11 +45,11 @@ class TransferAccountDrafts {
     TransferAccountPicker(tr("transfer_from"),accounts,source,"transferSource",enabled,onSource) {adding="source"}
     TransferAccountPicker(tr("transfer_to"),accounts.filterNot {it.id==source},target,"transferTarget",enabled,onTarget) {adding="target"}
     val from=accounts.find {it.id==source};val to=accounts.find {it.id==target}
-    AppField(amount,onAmount,tr("transfer_amount",from?.currency?:"—"),Modifier.testTag("amount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))
     if(from!=null && to!=null && from.currency!=to.currency) {
-        AppField(received,onReceived,tr("transfer_received",to.currency),Modifier.testTag("transferReceived"),KeyboardOptions(keyboardType=KeyboardType.Decimal))
-    }
-    Text(tr("transfer_note"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        CompactFormRow({AppField(amount,onAmount,tr("transfer_amount",from.currency),it.testTag("amount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))},
+            {AppField(received,onReceived,tr("transfer_received",to.currency),it.testTag("transferReceived"),KeyboardOptions(keyboardType=KeyboardType.Decimal))})
+    } else AppField(amount,onAmount,tr("transfer_amount",from?.currency?:"—"),Modifier.testTag("amount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))
+    FormHelp(tr("transfer_note"))
     if(adding!=null) NewTransferAccount(defaultCurrency,{adding=null}) {account->onCreate(account,adding=="source");adding=null}
 }
 
@@ -62,7 +62,7 @@ class TransferAccountDrafts {
             Column(Modifier.weight(1f).padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text("$label · ${account?.name?:LocalStrings.current("choose_account")}",style=MaterialTheme.typography.bodySmall,
                     maxLines=1,overflow=TextOverflow.Ellipsis)
-                if(account!=null) AssetAmount(account.amount,account.currency,large=true,align=TextAlign.Start)
+                if(account!=null) AssetAmount(account.amount,account.currency,large=false,align=TextAlign.Start)
             }
             Spacer(Modifier.width(12.dp))
             Icon(Icons.Outlined.ExpandMore,null)

@@ -95,18 +95,20 @@ class LedgerViewModel @JvmOverloads constructor(app: Application, databaseName: 
             require(store.settings().base==snapshot.settings.base) {"error_refresh_changed"}
             val oldPhoto=store.entries().find {it.id==entry.id}?.photo
             store.saveEntryWithCash(resolved,prepared)
-            if(!oldPhoto.isNullOrBlank() && oldPhoto!=entry.photo && store.entries().none {it.photo==oldPhoto} && store.loans().none {it.photo==oldPhoto}) File(getApplication<Application>().filesDir,"receipts/$oldPhoto").delete()
+            if(!oldPhoto.isNullOrBlank() && oldPhoto!=entry.photo && oldPhoto !in retainedReceiptPhotos()) File(getApplication<Application>().filesDir,"receipts/$oldPhoto").delete()
         }
     }
     suspend fun save(entry: Entry) = mutate {
         validateTotals(entry)
         val oldPhoto = store.entries().find { it.id == entry.id }?.photo
         store.saveEntryWithCash(entry)
-        if(!oldPhoto.isNullOrBlank() && oldPhoto != entry.photo && store.entries().none {it.photo==oldPhoto} && store.loans().none {it.photo==oldPhoto}) File(getApplication<Application>().filesDir,"receipts/$oldPhoto").delete()
+        if(!oldPhoto.isNullOrBlank() && oldPhoto != entry.photo && oldPhoto !in retainedReceiptPhotos()) File(getApplication<Application>().filesDir,"receipts/$oldPhoto").delete()
     }
     suspend fun save(asset: Asset) = mutate { validateAssetEdit(asset); NativeCore.total(store.assets().filterNot { it.id == asset.id }.map { it.baseAmount } + asset.baseAmount); store.save(asset) }
     suspend fun investmentQuote(asset:Asset):Quote=quoteFactory(state.value.settings)
         .price(asset.category,normalizedAssetSymbol(asset.category,asset.symbol),asset.currency,asset.metalUnit)
+        .also {require(!it.info.contains("quote_stale")) {"error_refresh_stale"}}
+    suspend fun investmentFx(from:String,to:String):Quote=quoteFactory(state.value.settings).fx(from,to)
         .also {require(!it.info.contains("quote_stale")) {"error_refresh_stale"}}
     suspend fun saveInvestmentEntry(entry:Entry,draft:InvestmentTradeDraft) {
         val settings=state.value.settings
@@ -121,7 +123,7 @@ class LedgerViewModel @JvmOverloads constructor(app: Application, databaseName: 
             validateTotals(resolved.entry)
             val oldPhoto=store.entries().find {it.id==entry.id}?.photo
             store.saveEntryWithCash(resolved.entry,resolved.newAssets)
-            if(!oldPhoto.isNullOrBlank() && oldPhoto!=entry.photo && store.entries().none {it.photo==oldPhoto} && store.loans().none {it.photo==oldPhoto}) File(getApplication<Application>().filesDir,"receipts/$oldPhoto").delete()
+            if(!oldPhoto.isNullOrBlank() && oldPhoto!=entry.photo && oldPhoto !in retainedReceiptPhotos()) File(getApplication<Application>().filesDir,"receipts/$oldPhoto").delete()
         }
     }
     suspend fun saveAssetDraft(asset:Asset,rateText:String) {
@@ -137,7 +139,7 @@ class LedgerViewModel @JvmOverloads constructor(app: Application, databaseName: 
     suspend fun delete(entry: Entry) = deleteEntries(setOf(entry.id))
     suspend fun deleteEntries(ids: Set<String>) = mutate {
         val entries=store.entries()
-        val retainedPhotos=(entries.filterNot {it.id in ids}.map {it.photo}+store.loans().map {it.photo}).toSet()
+        val retainedPhotos=(entries.filterNot {it.id in ids}.map {it.photo}+store.loans().map {it.photo}+store.loanEvents().map {it.photo}).toSet()
         store.deleteEntries(ids)
         entries.filter {it.id in ids}.map {it.photo}.distinct()
             .filter {it.isNotBlank() && it !in retainedPhotos}
@@ -146,7 +148,7 @@ class LedgerViewModel @JvmOverloads constructor(app: Application, databaseName: 
     suspend fun delete(asset: Asset) = mutate { store.deleteAsset(asset.id) }
     private fun validateAssetEdit(asset:Asset) {
         require(asset.name.isNotBlank() && asset.currency in currencies && asset.rate>0 && (asset.amount>0 || (asset.amount==0L && (asset.kind==AssetKind.CASH || store.assets().any {it.id==asset.id && it.amount==0L})) )) {"error_asset_value"}
-        if(store.entries().any {it.cashAccountId==asset.id || it.transferAccountId==asset.id}) {
+        if(store.entries().any {it.cashAccountId==asset.id || it.transferAccountId==asset.id} || store.loanEvents().any {it.cashAccountId==asset.id}) {
             val old=store.assets().first {it.id==asset.id}
             require(asset.kind==AssetKind.CASH && asset.currency==old.currency) {"error_cash_linked"}
         }
@@ -156,16 +158,17 @@ class LedgerViewModel @JvmOverloads constructor(app: Application, databaseName: 
                 asset.symbol==old.symbol && asset.metalUnit==old.metalUnit && asset.quantity.isBlank()==old.quantity.isBlank()) {"error_investment_linked"}
         }
     }
-    suspend fun createLoan(loan:Loan,principal:Long)=mutate {store.createLoan(loan,principal)}
+    suspend fun createLoan(loan:Loan,principal:Long,cashAccountId:String="")=mutate {store.createLoan(loan,principal,cashAccountId)}
     suspend fun recordLoanEvent(event:LoanEvent,settle:Boolean=false)=mutate {
         val principal=if(settle) loanOutstanding(store.loanEvents().filter {it.loanId==event.loanId}) else event.principal
         store.recordLoanEvent(event.copy(principal=principal))
     }
     suspend fun deleteLoan(id:String)=mutate {
-        val photo=store.loans().find {it.id==id}?.photo
+        val photos=(listOfNotNull(store.loans().find {it.id==id}?.photo)+store.loanEvents().filter {it.loanId==id}.map {it.photo}).toSet()
         store.deleteLoan(id)
-        if(!photo.isNullOrBlank() && store.loans().none {it.photo==photo} && store.entries().none {it.photo==photo}) File(getApplication<Application>().filesDir,"receipts/$photo").delete()
+        photos.filter {it.isNotBlank() && it !in retainedReceiptPhotos()}.forEach {File(getApplication<Application>().filesDir,"receipts/$it").delete()}
     }
+    private fun retainedReceiptPhotos()=(store.entries().map {it.photo}+store.loans().map {it.photo}+store.loanEvents().map {it.photo}).toSet()
     suspend fun settings(settings: Settings) = withContext(Dispatchers.IO) {
         mutex.withLock {
             require(settings.base in currencies) {"error_currency"}

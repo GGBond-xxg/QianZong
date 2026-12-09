@@ -15,10 +15,21 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
 val LocalPageDismiss=staticCompositionLocalOf<((()->Unit)->Unit)> {{it()}}
+private val LocalPageActive=staticCompositionLocalOf {true}
+
+/** Keep a covered page mounted, including its scroll/draft/motion state. */
+@Composable fun PageLayer(active:Boolean,content:@Composable ()->Unit) {
+    CompositionLocalProvider(LocalPageActive provides (LocalPageActive.current && active)) {
+        Box(if(active) Modifier else Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+            awaitPointerEventScope {while(true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach {it.consume()}}
+        }) {content()}
+    }
+}
 val PageOpeningKey=SemanticsPropertyKey<Float>("PageOpening")
 val PageCompletionKey=SemanticsPropertyKey<Float>("PageCompletion")
 private val PageOpenEasing=CubicBezierEasing(.20f,.70f,.20f,1f)
@@ -27,6 +38,7 @@ private val PageBackEasing=CubicBezierEasing(.20f,0f,0f,1f)
 /** BondMail's live Compose cover: prepare a frame, slide in, preview a card, then slide out. */
 @Composable fun PredictivePage(busy:Boolean,hasUnsavedChanges:Boolean,onClose:()->Unit,content:@Composable BoxScope.(close:()->Unit)->Unit) {
     val motion=LocalMotionEnabled.current
+    val active=LocalPageActive.current
     val opening=remember {Animatable(if(motion) 0f else 1f)}
     val progress=remember {Animatable(0f)}
     val completion=remember {Animatable(0f)}
@@ -56,7 +68,7 @@ private val PageBackEasing=CubicBezierEasing(.20f,0f,0f,1f)
             currentClose()
         } else dismiss(currentClose)
     }
-    PredictiveBackHandler(enabled=!busy&&!closing) {events->
+    PredictiveBackHandler(enabled=active&&!busy&&!closing) {events->
         try {
             var startY:Float?=null
             events.collect {event->
@@ -73,6 +85,13 @@ private val PageBackEasing=CubicBezierEasing(.20f,0f,0f,1f)
         }
     }
     CompositionLocalProvider(LocalPageDismiss provides {action->scope.launch {dismiss(action)};Unit}) {
+        // A stationary input boundary also covers the exposed area during page motion.
+        Box(Modifier.fillMaxSize().pointerInput(active,closing) {awaitPointerEventScope {
+            while(true) {
+                val event=awaitPointerEvent(if(!active||closing) PointerEventPass.Initial else PointerEventPass.Main)
+                if(!active||closing) event.changes.forEach {it.consume()}
+            }
+        }}) {
         Box(Modifier.fillMaxSize().graphicsLayer {
             val p=progress.value
             val preview=1f-(1f-p)*(1f-p)*(1f-p)
@@ -82,18 +101,14 @@ private val PageBackEasing=CubicBezierEasing(.20f,0f,0f,1f)
             translationY=deltaY.coerceIn(-size.height*.03f,size.height*.03f)*preview*(1f-finish)
             shape=RoundedCornerShape(28.dp*preview);clip=preview>0f
             alpha=if(opening.value==0f) 0f else 1f
-        }.pointerInput(closing) {awaitPointerEventScope {
-            while(true) {
-                val event=awaitPointerEvent(if(closing) PointerEventPass.Initial else PointerEventPass.Main)
-                if(closing) event.changes.forEach {it.consume()}
-            }
-        }}
+        }
             .testTag("editorPage").semantics {
                 this[MotionProgressKey]=progress.value
                 this[PageOpeningKey]=opening.value
                 this[PageCompletionKey]=completion.value
             }) {
-            content {if(!busy&&!closing) scope.launch {requestBack()}}
+            content {if(active&&!busy&&!closing) scope.launch {requestBack()}}
+        }
         }
     }
 }
