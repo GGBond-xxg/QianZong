@@ -123,7 +123,7 @@ internal const val NEW_TRADE_CASH="new-cash"
                 }
             },Modifier.testTag("tradeFetchPrice"),enabled=!busy && !form.fetching) {Text(tr(if(form.fetching) "fetching" else "trade_fetch_short"))}
             }
-            CompactFormRow({modifier->AppField(form.quantity,{form.quantity=it},tr(if(income) "trade_sell_quantity" else "trade_buy_quantity"),modifier.testTag("tradeQuantity"),KeyboardOptions(keyboardType=KeyboardType.Decimal))},
+            CompactFormRow({modifier->QuantityField(form.quantity,{form.quantity=it},tr(if(income) "trade_sell_quantity" else "trade_buy_quantity"),modifier.testTag("tradeQuantity"))},
                 {modifier->AppField(form.price,{form.price=it},tr("trade_price_short"),modifier.testTag("tradePrice"),KeyboardOptions(keyboardType=KeyboardType.Decimal))})
         } else AppField(form.value,{form.value=it},tr("trade_value",asset.currency),Modifier.testTag("tradeValue"),KeyboardOptions(keyboardType=KeyboardType.Decimal))
         val value=form.tradeValue(asset)

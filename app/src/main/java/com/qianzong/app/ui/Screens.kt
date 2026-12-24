@@ -333,7 +333,7 @@ import java.time.format.DateTimeFormatter
     }
 }
 @Composable fun Picker(label:String,options:List<String>,selected:String,onSelect:(String)->Unit,enabled:Boolean=true,
-    tag:String="",extraLabel:String?=null,onExtra:(()->Unit)?=null,quiet:Boolean=false,ellipsize:Boolean=false) {
+    tag:String="",extraLabel:String?=null,onExtra:(()->Unit)?=null,quiet:Boolean=false,ellipsize:Boolean=false,modifier:Modifier=Modifier) {
     val tr=LocalStrings.current
     if(LocalAppStyle.current==AppStyle.MIUIX && extraLabel==null && label.isNotBlank() && !ellipsize) {
         top.yukonga.miuix.kmp.basic.Card(Modifier.fillMaxWidth()) {
@@ -342,7 +342,7 @@ import java.time.format.DateTimeFormatter
         return
     }
     var open by remember {mutableStateOf(false)}
-    Box {
+    Box(modifier,propagateMinConstraints=true) {
         val triggerModifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag(tag)
             .semantics {contentDescription=label.ifBlank {tr("currency")}}
         val triggerContent:@Composable RowScope.()->Unit={
@@ -360,6 +360,6 @@ import java.time.format.DateTimeFormatter
 }
 
 /** Currency codes are sufficient visually; the picker keeps a spoken currency label. */
-@Composable fun CurrencyPicker(selected:String,onSelect:(String)->Unit,enabled:Boolean=true,tag:String="") {
-    Picker("",currencies,selected,onSelect,enabled=enabled,tag=tag)
+@Composable fun CurrencyPicker(selected:String,onSelect:(String)->Unit,enabled:Boolean=true,tag:String="",modifier:Modifier=Modifier) {
+    Picker("",currencies,selected,onSelect,enabled=enabled,tag=tag,modifier=modifier)
 }

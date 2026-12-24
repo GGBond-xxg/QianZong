@@ -140,7 +140,7 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
             onTarget={transferTarget=it;transferReceived=""},onAmount={amount=it},onReceived={transferReceived=it})
         if(!investmentTrade && !transfer) CompactFormRow(
             {AppField(amount,{amount=it},tr("amount"),it.testTag("amount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))},
-            {modifier->Box(modifier) {CurrencyPicker(currency,{currency=it;rate="";cashId=""},tag="entryCurrency")}})
+            {modifier->CurrencyPicker(currency,{currency=it;rate="";cashId=""},tag="entryCurrency",modifier=modifier)},matchSecondHeight=true)
         if(investmentTrade) InvestmentTradeFields(investmentForm,income,ledger.assets,currency,busy,vm,
             onSelectedCurrency={if(cashId.isBlank()) {currency=it;rate=""}},onError={error=it})
         if(!transfer) {
@@ -279,11 +279,11 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
         }
         if(kind==AssetKind.INVESTMENT) FullWidthChoices(listOf("直接填总价值","数量 × 单价").map {it to tr.label(it)},if(calculated) "数量 × 单价" else "直接填总价值") {calculated=it=="数量 × 单价"}
         if(calculated) {
-            CompactFormRow({AppField(quantity,{quantity=it},tr("asset_quantity"),it.testTag("assetQuantity"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},
+            CompactFormRow({QuantityField(quantity,{quantity=it},tr("asset_quantity"),it.testTag("assetQuantity"))},
                 {AppField(price,{price=it;quoteInfo=""},tr("asset_price" ,currency),it.testTag("assetPrice"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))})
         } else if(category=="其他资产") CompactFormRow(
             {AppField(amount,{amount=it},tr(if(kind==AssetKind.CASH) "cash_account_balance" else "asset_total",currency),it.testTag("assetAmount"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},
-            {modifier->Box(modifier) {CurrencyPicker(currency,{currency=it;rate="";quoteInfo=""},tag="assetCurrency")}})
+            {modifier->CurrencyPicker(currency,{currency=it;rate="";quoteInfo=""},tag="assetCurrency",modifier=modifier)},matchSecondHeight=true)
         else AppField(amount,{amount=it},tr("asset_total",currency),Modifier.testTag("assetAmount"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         if(currency!=settings.base) {
             ExchangeRateControl(settings,currency,rate,!busy,"assetRate") {rate=it}

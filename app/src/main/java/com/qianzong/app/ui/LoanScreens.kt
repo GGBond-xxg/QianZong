@@ -112,7 +112,7 @@ import java.time.format.DateTimeFormatter
         FullWidthChoices(listOf("borrow" to tr("loan_borrow"),"lend" to tr("loan_lend")),if(borrowed) "borrow" else "lend") {borrowed=it=="borrow"}
         AppField(name,{name=it.take(80)},tr("loan_name"),Modifier.testTag("loanName"))
         CompactFormRow({AppField(amount,{amount=it},tr("loan_principal"),it.testTag("loanAmount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))},
-            {modifier->Box(modifier) {CurrencyPicker(currency,{currency=it;cashId=""},tag="loanCurrency")}})
+            {modifier->CurrencyPicker(currency,{currency=it;cashId=""},tag="loanCurrency",modifier=modifier)},matchSecondHeight=true)
         LoanCashAccount(state.assets,currency,cashId,{cashId=it},borrowed,runCatching {NativeCore.amount(amount,decimals(currency))}.getOrNull(),!busy)
         DateTimeControls(time,{time=it},compact=true)
         AppField(note,{note=it.take(1000)},tr("note_optional"),Modifier.testTag("loanNote"),singleLine=false)
