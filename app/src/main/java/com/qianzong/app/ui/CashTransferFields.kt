@@ -49,7 +49,6 @@ class TransferAccountDrafts {
         CompactFormRow({AppField(amount,onAmount,tr("transfer_amount",from.currency),it.testTag("amount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))},
             {AppField(received,onReceived,tr("transfer_received",to.currency),it.testTag("transferReceived"),KeyboardOptions(keyboardType=KeyboardType.Decimal))})
     } else AppField(amount,onAmount,tr("transfer_amount",from?.currency?:"—"),Modifier.testTag("amount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))
-    FormHelp(tr("transfer_note"))
     if(adding!=null) NewTransferAccount(defaultCurrency,{adding=null}) {account->onCreate(account,adding=="source");adding=null}
 }
 
@@ -91,7 +90,7 @@ class TransferAccountDrafts {
     var error by rememberSaveable {mutableStateOf<String?>(null)}
     AppModal(true,tr("trade_new_cash"),onDismiss) {
         AppField(name,{name=it.take(80)},tr("cash_account_name"),Modifier.testTag("transferNewName"))
-        Picker(tr("cash_account_currency"),currencies,currency,{currency=it},tag="transferNewCurrency")
+        CurrencyPicker(currency,{currency=it},tag="transferNewCurrency")
         AppField(balance,{balance=it},tr("trade_opening_balance",currency),Modifier.testTag("transferNewBalance"),KeyboardOptions(keyboardType=KeyboardType.Decimal))
         if(error!=null) Text(tr.error(error!!),color=MaterialTheme.colorScheme.error)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {

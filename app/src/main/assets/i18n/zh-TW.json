@@ -180,6 +180,9 @@
   "discard_service_body": "未保存的服務配置將丟失。",
   "fetching_rate": "正在獲取匯率…",
   "fetch_rate": "獲取當前匯率",
+  "rate_pair_label": "1 {0} = ? {1}",
+  "fetch_rate_short": "獲取匯率",
+  "fetch_rate_busy_short": "獲取中",
   "ledger_title": "帳本",
   "statistics_title": "統計",
   "assets_title": "資產",
@@ -453,6 +456,5 @@
   "trade_fx_unavailable": "未取得匯率，請填實際金額或重試",
   "trade_recalculate": "重新計算",
   "trade_rate_settings": "匯率設定",
-  "form_help": "填寫說明",
-  "form_help_hide": "收起說明"
+  "delete_short": "刪除"
 }

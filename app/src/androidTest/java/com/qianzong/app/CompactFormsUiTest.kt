@@ -48,6 +48,7 @@ class CompactFormsUiTest {
                     }
                 }
                 rule.onNodeWithTag("amount").performScrollTo()
+                rule.onAllNodesWithText("填写说明").assertCountEquals(0)
                 snapshot("${style.name}-ordinary-entry")
                 rule.onNodeWithTag("editorClose").performClick()
                 rule.onNodeWithText("确认").performClick()
@@ -58,9 +59,13 @@ class CompactFormsUiTest {
                 rule.onNodeWithTag("assetQuantity").performScrollTo().assertTextContains("10")
                 val quantity=rule.onNodeWithTag("assetQuantity").getUnclippedBoundsInRoot()
                 val price=rule.onNodeWithTag("assetPrice").getUnclippedBoundsInRoot()
-                assertEquals(quantity.top.value,price.top.value,1f)
+                assertTrue(quantity.right<=price.left && maxOf(quantity.top,price.top)<minOf(quantity.bottom,price.bottom))
                 rule.onNodeWithTag("assetPrice").performTextReplacement("2.${index+1}")
                 androidx.test.espresso.Espresso.closeSoftKeyboard()
+                rule.onNodeWithTag("saveAsset").performScrollTo()
+                val save=rule.onNodeWithTag("saveAsset").getUnclippedBoundsInRoot()
+                val delete=rule.onNodeWithTag("deleteAsset").getUnclippedBoundsInRoot()
+                assertTrue(save.right<=delete.left && maxOf(save.top,delete.top)<minOf(save.bottom,delete.bottom))
                 snapshot("${style.name}-asset-edit")
                 rule.onNodeWithText("保存资产").performScrollTo().performClick()
                 rule.waitUntil(5000) {vm.state.value.assets.single().unitPrice=="2.${index+1}"}

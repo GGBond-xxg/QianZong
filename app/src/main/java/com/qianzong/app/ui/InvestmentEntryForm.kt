@@ -90,7 +90,7 @@ internal const val NEW_TRADE_CASH="new-cash"
         }
         AppField(form.symbol,{form.symbol=it.take(80);form.price="";form.market=""},tr(symbolKey),Modifier.testTag("tradeSymbol"),supportingText=tr(symbolKey+"_hint"))
         }
-        Picker(tr("valuation_currency"),currencies,form.currency,{form.currency=it;form.price="";form.fx="";onSelectedCurrency(it)},tag="tradeCurrency")
+        CurrencyPicker(form.currency,{form.currency=it;form.price="";form.fx="";onSelectedCurrency(it)},tag="tradeCurrency")
         if(form.category=="贵金属") Choices(listOf("克","金衡盎司"),if(form.metalUnit=="gram") "克" else "金衡盎司") {
             form.metalUnit=if(it=="克") "gram" else "troy_ounce";form.price=""
         }
@@ -106,7 +106,7 @@ internal const val NEW_TRADE_CASH="new-cash"
         if(byQuantity) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             Text(tr("trade_details",asset.currency),style=MaterialTheme.typography.titleSmall)
-            if(asset.category!="其他资产") AppTextButton({
+            if(asset.category!="其他资产") AppSecondaryButton({
                 val request=asset
                 val previousPrice=form.price
                 form.fetching=true
@@ -127,13 +127,13 @@ internal const val NEW_TRADE_CASH="new-cash"
                 {modifier->AppField(form.price,{form.price=it},tr("trade_price_short"),modifier.testTag("tradePrice"),KeyboardOptions(keyboardType=KeyboardType.Decimal))})
         } else AppField(form.value,{form.value=it},tr("trade_value",asset.currency),Modifier.testTag("tradeValue"),KeyboardOptions(keyboardType=KeyboardType.Decimal))
         val value=form.tradeValue(asset)
-        value?.let {Text(tr("trade_total",money(it,asset.currency)),style=MaterialTheme.typography.titleMedium)}
+        value?.let {FormValueSummary(tr("trade_total",money(it,asset.currency)))}
     }
     }
 }
 
 @Composable internal fun InvestmentSettlementFields(form:InvestmentEntryForm,income:Boolean,assets:List<Asset>,cashId:String,currency:String,
-    base:String,baseRate:String,onBaseRate:(String)->Unit,busy:Boolean,vm:LedgerViewModel) {
+    base:String,baseRate:String,onBaseRate:(String)->Unit,busy:Boolean,vm:LedgerViewModel,original:Entry?=null) {
     val asset=form.asset(assets)?:return
     val tr=LocalStrings.current
     val settings=LocalSettings.current
@@ -164,7 +164,7 @@ internal const val NEW_TRADE_CASH="new-cash"
         val cash=assets.find {it.id==cashId && it.currency==currency}
         val actual=runCatching {NativeCore.amount(displayed,decimals(currency))}.getOrNull()
         val hasRates=asset.currency!=currency || currency!=base
-        val after=if(cash!=null && actual!=null) runCatching {Math.addExact(cash.amount,if(income) actual else -actual)}.getOrNull() else null
+        val after=if(cash!=null && actual!=null) runCatching {Math.addExact(tradeCashBefore(cash,original),if(income) actual else -actual)}.getOrNull() else null
         if(after!=null || hasRates) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             if(after!=null) Text(tr("loan_balance_after",money(after,currency)),Modifier.weight(1f).testTag("tradeCashBalanceAfter"),style=MaterialTheme.typography.bodySmall,color=if(after<0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             if(hasRates) AppTextButton({advanced=!advanced},Modifier.testTag("tradeRateSettings")) {Text(tr("trade_rate_settings"))}
@@ -177,3 +177,6 @@ internal const val NEW_TRADE_CASH="new-cash"
         }
     }
 }
+
+internal fun tradeCashBefore(cash:Asset,original:Entry?):Long = Math.addExact(cash.amount,
+    original?.takeIf {it.cashAccountId==cash.id}?.let {if(it.income) -it.amount else it.amount}?:0)

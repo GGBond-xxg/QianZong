@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import com.materialkolor.PaletteStyle
 import com.materialkolor.material3.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -19,6 +20,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
@@ -180,7 +184,8 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 }
 /** All Glass button variants share Mail's optical and elastic interaction. */
 @Composable fun GlassAction(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,primary:Boolean=false,
-    contentPadding:PaddingValues=PaddingValues(horizontal=18.dp,vertical=12.dp),shape:androidx.compose.ui.graphics.Shape=RoundedCornerShape(50),content:@Composable RowScope.()->Unit) {
+    contentPadding:PaddingValues=PaddingValues(horizontal=18.dp,vertical=12.dp),shape:androidx.compose.ui.graphics.Shape?=null,content:@Composable RowScope.()->Unit) {
+    val actionShape=shape?:if(LocalCompactForms.current) RoundedCornerShape(16.dp) else RoundedCornerShape(50)
     val backdrop=LocalGlassBackdrop.current
     val color=if(primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     val contentColor=(if(primary) MaterialTheme.colorScheme.onPrimary else color).copy(alpha=if(enabled) 1f else .4f)
@@ -190,10 +195,10 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
         if(optical) CompositionLocalProvider(com.qianzong.app.ui.glass.LocalMailGlassSettings provides com.qianzong.app.ui.glass.MailGlassSettings(blurRadius=settings.blur)) {
             com.qianzong.app.ui.glass.LiquidButton(onClick,backdrop!!,modifier,enabled=enabled,
                 surfaceColor=if(primary) Color.Unspecified else MaterialTheme.colorScheme.surface.copy(alpha=.38f),
-                tint=if(primary) color else Color.Unspecified,tintAlpha=if(enabled) 1f else .3f,shape=shape,contentPadding=contentPadding,content=content)
-        } else Row(modifier.heightIn(min=48.dp).clip(shape)
+                tint=if(primary) color else Color.Unspecified,tintAlpha=if(enabled) 1f else .3f,shape=actionShape,contentPadding=contentPadding,content=content)
+        } else Row(modifier.heightIn(min=48.dp).clip(actionShape)
             .background(if(primary) color.copy(alpha=if(enabled) 1f else .3f) else MaterialTheme.colorScheme.surface)
-            .border(1.dp,MaterialTheme.colorScheme.outlineVariant,shape)
+            .border(1.dp,MaterialTheme.colorScheme.outlineVariant,actionShape)
             .clickable(enabled=enabled,role=androidx.compose.ui.semantics.Role.Button,onClick=onClick).padding(contentPadding),
             horizontalArrangement=Arrangement.Center,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,content=content)
     }
@@ -203,11 +208,22 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
     val transformation=if(secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None
     val field:@Composable ()->Unit={
     when(LocalAppStyle.current) {
-        AppStyle.MIUIX -> top.yukonga.miuix.kmp.basic.TextField(value=value,onValueChange=onValueChange,label=label,modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine)
-        AppStyle.MATERIAL -> OutlinedTextField(value=value,onValueChange=onValueChange,label={Text(label)},modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine,shape=RoundedCornerShape(16.dp))
+        AppStyle.MIUIX -> BoxWithConstraints(Modifier.fillMaxWidth().semantics {}) {
+            val measurer=rememberTextMeasurer()
+            val margin=top.yukonga.miuix.kmp.basic.TextFieldDefaults.InsideMargin.width*2
+            val density=androidx.compose.ui.platform.LocalDensity.current
+            val labelWidth=with(density) {(maxWidth-margin).roundToPx().coerceAtLeast(1)}
+            val externalLabel=measurer.measure(label,MiuixTheme.textStyles.main.copy(fontWeight=FontWeight.Medium),constraints=Constraints(maxWidth=labelWidth)).lineCount>1
+            Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                // Miuix floating labels share a box with the value; multiline labels need their own space.
+                if(externalLabel) Text(label,Modifier.padding(horizontal=16.dp).testTag("externalFieldLabel"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                top.yukonga.miuix.kmp.basic.TextField(value=value,onValueChange=onValueChange,label=if(externalLabel) "" else label,modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine)
+            }
+        }
+        AppStyle.MATERIAL -> OutlinedTextField(value=value,onValueChange=onValueChange,label=if(label.isBlank()) null else ({Text(label)}),modifier=modifier.fillMaxWidth(),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine,shape=RoundedCornerShape(16.dp))
         AppStyle.GLASS -> BasicTextField(value,onValueChange,modifier.fillMaxWidth().heightIn(min=if(compact) 56.dp else 64.dp).glassSurface(RoundedCornerShape(16.dp)).padding(if(compact) 14.dp else 16.dp),
             textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),keyboardOptions=keyboardOptions,visualTransformation=transformation,singleLine=singleLine,cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
-            decorationBox={inner->Column(verticalArrangement=Arrangement.spacedBy(if(compact) 4.dp else 6.dp)) {Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant);inner()}})
+            decorationBox={inner->Column(verticalArrangement=Arrangement.spacedBy(if(compact) 4.dp else 6.dp)) {if(label.isNotBlank()) Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant);inner()}})
     }
     }
     if(supportingText==null) field() else Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {

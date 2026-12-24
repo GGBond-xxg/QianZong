@@ -155,10 +155,8 @@ import java.time.*
         onTimeChange(day.atTime(dt.toLocalTime()).atZone(dt.zone).toInstant().toEpochMilli());dateOpen=false
     }
     AppModal(timeOpen,tr("choose_time"),{timeOpen=false}) {
-        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            AppField(hour,{hour=it.filter(Char::isDigit).take(2)},tr("hour_label"),Modifier.weight(1f),KeyboardOptions(keyboardType=KeyboardType.Number))
-            AppField(minute,{minute=it.filter(Char::isDigit).take(2)},tr("minute_label"),Modifier.weight(1f),KeyboardOptions(keyboardType=KeyboardType.Number))
-        }
+        CompactFormRow({AppField(hour,{hour=it.filter(Char::isDigit).take(2)},tr("hour_label"),it,KeyboardOptions(keyboardType=KeyboardType.Number))},
+            {AppField(minute,{minute=it.filter(Char::isDigit).take(2)},tr("minute_label"),it,KeyboardOptions(keyboardType=KeyboardType.Number))})
         AppButton(tr("done"),{onTimeChange(dt.withHour(hour.toInt()).withMinute(minute.toInt()).withSecond(0).toInstant().toEpochMilli());timeOpen=false},Modifier.fillMaxWidth(),hour.toIntOrNull() in 0..23 && minute.toIntOrNull() in 0..59)
     }
 }

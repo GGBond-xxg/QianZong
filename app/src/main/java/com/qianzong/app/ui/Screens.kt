@@ -34,6 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.qianzong.app.data.*
 import com.qianzong.app.data.Period
@@ -110,24 +112,24 @@ import java.time.format.DateTimeFormatter
             AppCard {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text(tr("month_balance" ,LocalDate.now().monthValue),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("month_balance" ,LocalDate.now().monthValue),Modifier.weight(1f).padding(end=12.dp),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(money(summary.balance,state.settings.base),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
                 }
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(20.dp)) {
-                    Text(tr("income_amount" ,money(summary.income,state.settings.base)),style=MaterialTheme.typography.bodySmall,color=incomeTint)
-                    Text(tr("expense_amount" ,money(summary.expense,state.settings.base)),style=MaterialTheme.typography.bodySmall,color=expenseTint)
+                    Text(tr("income_amount" ,money(summary.income,state.settings.base)),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=incomeTint)
+                    Text(tr("expense_amount" ,money(summary.expense,state.settings.base)),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=expenseTint)
                 }
                 }
             }
         }
-        item { Row(Modifier.padding(top=16.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) { Text(tr("entry_count" ,filtered.size),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium); AppTextButton(onClick={expanded=!expanded}) { Text(if(expanded) tr("hide_filters") else tr("search_filters")) } } }
-        if(selectedDate!=null) item {Text(tr("selected_date",calendarRangeLabel(selectedDate,selectedPeriod)),Modifier.testTag("ledgerDateFilter").padding(bottom=8.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)}
+        item { Row(Modifier.padding(top=16.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) { Text(tr("entry_count" ,filtered.size),Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium); AppTextButton(onClick={expanded=!expanded}) { Text(if(expanded) tr("hide_filters") else tr("search_filters"),maxLines=1,overflow=TextOverflow.Ellipsis) } } }
+        if(selectedDate!=null) item {Text(tr("selected_date",calendarRangeLabel(selectedDate,selectedPeriod)),Modifier.testTag("ledgerDateFilter").padding(bottom=8.dp),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)}
         if(expanded) item {
             AppCard {
                 AppField(query,{query=it},tr("search_hint"))
                 Choices(listOf("全部","支出","收入"),kind,{kind=it})
-                Picker(tr("currency"),listOf("所有币种")+currencies,currency,{currency=it})
-                Picker(tr("category"),(listOf("所有分类")+expenseCategories+incomeCategories+state.categories.map {it.id}+state.entries.map {it.category}).distinct(),category,{category=it})
+                Picker("",listOf("所有币种")+currencies,currency,{currency=it})
+                Picker(tr("category"),(listOf("所有分类")+expenseCategories+incomeCategories+state.categories.map {it.id}+state.entries.map {it.category}).distinct(),category,{category=it},ellipsize=true)
                 AppField(from,{from=it;onClearDate()},tr("filter_start"),Modifier.testTag("ledgerDateStart"))
                 AppField(until,{until=it;onClearDate()},tr("filter_end"),Modifier.testTag("ledgerDateEnd"))
                 if(dateError) Text(tr("error_date_range"),color=MaterialTheme.colorScheme.error)
@@ -138,7 +140,7 @@ import java.time.format.DateTimeFormatter
         if(selectionMode) item {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().testTag("selectionToolbar"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-                    Text(tr("selection_count",selectedIds.size),Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+                    Text(tr("selection_count",selectedIds.size),Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
                     val allSelected=visibleIds.isNotEmpty() && selectedIds.toSet()==visibleIds
                     AppIconButton({selectedIds=if(allSelected) emptyList() else visibleIds.toList();deleteError=null},
                         enabled=!deleting && visibleIds.isNotEmpty(),modifier=Modifier.testTag("selectAll")) {
@@ -206,14 +208,14 @@ import java.time.format.DateTimeFormatter
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(44.dp).background(color.copy(alpha=.12f),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) { Icon(if(selected) Icons.Outlined.Check else if(e.isTransfer) Icons.Outlined.SwapHoriz else if(e.income) Icons.Outlined.SouthWest else Icons.Outlined.NorthEast,null,tint=color) }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(tr.label(e.category),fontWeight=FontWeight.SemiBold)
-                Text(e.note.ifBlank {Instant.ofEpochMilli(e.time).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))},style=MaterialTheme.typography.bodySmall,maxLines=2,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(e.photo.isNotEmpty()) Text(tr("receipt_badge"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+                Text(tr.label(e.category),fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis)
+                Text(e.note.ifBlank {Instant.ofEpochMilli(e.time).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))},style=MaterialTheme.typography.bodySmall,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(e.photo.isNotEmpty()) Text(tr("receipt_badge"),style=MaterialTheme.typography.labelSmall,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.primary)
             }
-            Column(horizontalAlignment=Alignment.End) {
-                Text("${if(e.isTransfer) "" else if(e.income) "+" else "−"}${money(e.amount,e.currency)}",fontWeight=FontWeight.SemiBold,color=color,style=MaterialTheme.typography.bodyMedium)
-                if(e.isTransfer) Text("→ ${money(e.transferAmount,e.transferCurrency)}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                else if(e.currency!=base) Text("≈ ${money(e.baseAmount,base)}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f),horizontalAlignment=Alignment.End) {
+                Text("${if(e.isTransfer) "" else if(e.income) "+" else "−"}${money(e.amount,e.currency)}",fontWeight=FontWeight.SemiBold,color=color,style=MaterialTheme.typography.bodyMedium,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.End)
+                if(e.isTransfer) Text("→ ${money(e.transferAmount,e.transferCurrency)}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.End)
+                else if(e.currency!=base) Text("≈ ${money(e.baseAmount,base)}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.End)
             }
         }
 }
@@ -331,9 +333,9 @@ import java.time.format.DateTimeFormatter
     }
 }
 @Composable fun Picker(label:String,options:List<String>,selected:String,onSelect:(String)->Unit,enabled:Boolean=true,
-    tag:String="",extraLabel:String?=null,onExtra:(()->Unit)?=null,quiet:Boolean=false) {
+    tag:String="",extraLabel:String?=null,onExtra:(()->Unit)?=null,quiet:Boolean=false,ellipsize:Boolean=false) {
     val tr=LocalStrings.current
-    if(LocalAppStyle.current==AppStyle.MIUIX && extraLabel==null) {
+    if(LocalAppStyle.current==AppStyle.MIUIX && extraLabel==null && label.isNotBlank() && !ellipsize) {
         top.yukonga.miuix.kmp.basic.Card(Modifier.fillMaxWidth()) {
             SettingDropdown(label,options.map {it to it},selected,onSelect,enabled,tag)
         }
@@ -342,8 +344,9 @@ import java.time.format.DateTimeFormatter
     var open by remember {mutableStateOf(false)}
     Box {
         val triggerModifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag(tag)
+            .semantics {contentDescription=label.ifBlank {tr("currency")}}
         val triggerContent:@Composable RowScope.()->Unit={
-            Text("$label  ·  ${tr.label(selected)}",Modifier.weight(1f));Icon(Icons.Outlined.ExpandMore,null)
+            Text(if(label.isBlank()) tr.label(selected) else "$label  ·  ${tr.label(selected)}",Modifier.weight(1f),maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis);Icon(Icons.Outlined.ExpandMore,null)
         }
         if(quiet && LocalAppStyle.current==AppStyle.GLASS) {
             Row(triggerModifier.glassContentSurface(RoundedCornerShape(16.dp))
@@ -354,4 +357,9 @@ import java.time.format.DateTimeFormatter
         } else AppSecondaryButton(onClick={open=true},enabled=enabled,modifier=triggerModifier,content=triggerContent)
         AppOptionsMenu(open,{open=false},options.map {it to tr.label(it)},selected,{open=false;onSelect(it)},extraLabel,onExtra={open=false;onExtra?.invoke()})
     }
+}
+
+/** Currency codes are sufficient visually; the picker keeps a spoken currency label. */
+@Composable fun CurrencyPicker(selected:String,onSelect:(String)->Unit,enabled:Boolean=true,tag:String="") {
+    Picker("",currencies,selected,onSelect,enabled=enabled,tag=tag)
 }

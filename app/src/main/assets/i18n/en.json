@@ -180,6 +180,9 @@
   "discard_service_body": "Your unsaved service configuration will be lost.",
   "fetching_rate": "Fetching rate…",
   "fetch_rate": "Get exchange rate",
+  "rate_pair_label": "1 {0} = ? {1}",
+  "fetch_rate_short": "Get rate",
+  "fetch_rate_busy_short": "Loading",
   "ledger_title": "Ledger",
   "statistics_title": "Statistics",
   "assets_title": "Assets",
@@ -453,6 +456,5 @@
   "trade_fx_unavailable": "No FX quote; enter the actual amount or retry",
   "trade_recalculate": "Recalculate",
   "trade_rate_settings": "Exchange rates",
-  "form_help": "Form help",
-  "form_help_hide": "Hide help"
+  "delete_short": "Delete"
 }

@@ -59,7 +59,7 @@ class ThemeFlowTest {
                     assertEquals("USD",vm.state.value.entries.single().currency)
                     assertEquals(8856L,vm.state.value.entries.single().baseAmount)
                     rule.onNodeWithText("吃饭").performScrollTo().performClick()
-                    rule.onNodeWithText("删除这笔账单").performScrollTo().performClick()
+                    rule.onNodeWithTag("deleteEntry").performScrollTo().performClick()
                     rule.onNodeWithText("删除账单？").assertExists()
                     screenshot("$prefix-confirm")
                     if(index==1) {

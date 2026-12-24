@@ -30,7 +30,7 @@ class EntryFlowTest {
             rule.onNodeWithTag("saveEntry").performScrollTo().performClick()
             rule.waitUntil(5000) {vm.state.value.entries.single().amount==3680L}
             rule.onNodeWithText("吃饭").performScrollTo().performClick()
-            rule.onNodeWithText("删除这笔账单").performScrollTo().performClick()
+            rule.onNodeWithTag("deleteEntry").performScrollTo().performClick()
             rule.onNodeWithText("确认").performClick()
             rule.waitUntil(5000) {vm.state.value.entries.isEmpty()}
         } finally {rule.runOnIdle {owner.clear()};rule.activity.deleteDatabase(name)}

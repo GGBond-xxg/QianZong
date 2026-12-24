@@ -72,7 +72,6 @@ import java.time.format.DateTimeFormatter
             }}
         }
         error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-        FormHelp(tr("loan_independent_note"))
         AppTextButton({confirmDelete=true},enabled=!deleting) {Text(tr("delete_loan"),color=MaterialTheme.colorScheme.error)}
     }
     }
@@ -113,7 +112,7 @@ import java.time.format.DateTimeFormatter
         FullWidthChoices(listOf("borrow" to tr("loan_borrow"),"lend" to tr("loan_lend")),if(borrowed) "borrow" else "lend") {borrowed=it=="borrow"}
         AppField(name,{name=it.take(80)},tr("loan_name"),Modifier.testTag("loanName"))
         CompactFormRow({AppField(amount,{amount=it},tr("loan_principal"),it.testTag("loanAmount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))},
-            {modifier->Box(modifier) {Picker(tr("entry_currency"),currencies,currency,{currency=it;cashId=""},tag="loanCurrency")}})
+            {modifier->Box(modifier) {CurrencyPicker(currency,{currency=it;cashId=""},tag="loanCurrency")}})
         LoanCashAccount(state.assets,currency,cashId,{cashId=it},borrowed,runCatching {NativeCore.amount(amount,decimals(currency))}.getOrNull(),!busy)
         DateTimeControls(time,{time=it},compact=true)
         AppField(note,{note=it.take(1000)},tr("note_optional"),Modifier.testTag("loanNote"),singleLine=false)
@@ -122,7 +121,6 @@ import java.time.format.DateTimeFormatter
             LoanReceipt(photo)
             AppTextButton({photo=""},enabled=!busy) {Text(tr("remove_receipt"))}
         }
-        FormHelp(tr("loan_independent_note")+"\n"+tr("loan_cash_hint",currency))
         error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
         AppButton(tr("save_loan"),saveLoan@{
             if(busy) return@saveLoan
@@ -200,7 +198,6 @@ import java.time.format.DateTimeFormatter
             AppTextButton({photo=""},enabled=!busy) {Text(tr("remove_receipt"))}
         }
         error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-        FormHelp(tr("loan_cash_hint",loan.currency))
         AppButton(title,{if(settle) confirm=true else save()},Modifier.fillMaxWidth().testTag("saveLoanAction"),enabled=!busy)
     }
     if(confirm) Confirm(title,tr("loan_settle_confirm",money(remaining,loan.currency),if(hasInterest) interest else "0"),{confirm=false},{confirm=false;save()})

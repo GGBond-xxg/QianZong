@@ -122,12 +122,14 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
     val close = {if(dirty) discard=true else onClose()}
     EditorWindow(if(original==null) tr("add_entry") else tr("edit_entry"),busy,close,dirty,exit) {
         val dismiss=LocalPageDismiss.current
-        IncomeExpenseChoice(income) {
+        val changeDirection:(Boolean)->Unit={
             if(income!=it) investmentForm.resetCash()
             income=it;category=entryCategories(income,ledger.categories).let {available->(if(investmentTrade) {if(income) "理财卖出" else "理财买入"} else if(income) "工资" else "吃饭").takeIf {it in available}?:available.firstOrNull()?:""}
             if(income && investmentForm.selectedId==NEW_TRADE_ASSET) investmentForm.selectedId=""
+            error=null
         }
-        Picker(tr("choose_category"),categories,category,{category=it;if(it !in listOf("理财买入","理财卖出") && cashId==NEW_TRADE_CASH) cashId=""},tag="categorySelector",extraLabel=tr("manage_categories"),onExtra={addingCategory=true})
+        IncomeExpenseChoice(income,changeDirection)
+        Picker(tr("choose_category"),categories,category,{category=it;error=null;if(it !in listOf("理财买入","理财卖出") && cashId==NEW_TRADE_CASH) cashId=""},tag="categorySelector",extraLabel=tr("manage_categories"),onExtra={addingCategory=true})
         if(transfer) CashTransferFields(transferAccounts,cashId,transferTarget,amount,transferReceived,!busy,
             defaultCurrency=currency,onCreate={account,isSource->
                 transferDrafts.accounts.add(account)
@@ -138,17 +140,17 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
             onTarget={transferTarget=it;transferReceived=""},onAmount={amount=it},onReceived={transferReceived=it})
         if(!investmentTrade && !transfer) CompactFormRow(
             {AppField(amount,{amount=it},tr("amount"),it.testTag("amount"),KeyboardOptions(keyboardType=KeyboardType.Decimal))},
-            {modifier->Box(modifier) {Picker(tr("entry_currency"),currencies,currency,{currency=it;rate="";cashId=""},tag="entryCurrency")}})
+            {modifier->Box(modifier) {CurrencyPicker(currency,{currency=it;rate="";cashId=""},tag="entryCurrency")}})
         if(investmentTrade) InvestmentTradeFields(investmentForm,income,ledger.assets,currency,busy,vm,
             onSelectedCurrency={if(cashId.isBlank()) {currency=it;rate=""}},onError={error=it})
         if(!transfer) {
-        if(investmentTrade && (cashId.isBlank() || cashId==NEW_TRADE_CASH)) Picker(tr("trade_settlement_currency"),currencies,currency,{currency=it;rate="";cashId="";investmentForm.fx="";investmentForm.resetCash()})
+        if(investmentTrade && (cashId.isBlank() || cashId==NEW_TRADE_CASH)) CurrencyPicker(currency,{currency=it;rate="";cashId="";investmentForm.fx="";investmentForm.resetCash()})
         Box {
             var open by remember {mutableStateOf(false)}
             val accounts=listOf("" to tr("cash_none"))+ledger.assets.filter {it.kind==AssetKind.CASH}.map {it.id to "${it.name} · ${money(it.amount,it.currency)}"}+
                 if(investmentTrade) listOf(NEW_TRADE_CASH to tr("trade_new_cash")) else emptyList()
             AppSecondaryButton({open=true},Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("cashAccountSelector").semantics {contentDescription=tr("cash_account")},enabled=!busy) {
-                Text(accounts.firstOrNull {it.first==cashId}?.second?:tr("cash_none"),Modifier.weight(1f))
+                Text((accounts.firstOrNull {it.first==cashId}?.second?:tr("cash_none")),Modifier.weight(1f))
                 Icon(androidx.compose.material.icons.Icons.Outlined.ExpandMore,null)
             }
             AppOptionsMenu(open,{open=false},accounts,cashId,{id->
@@ -160,14 +162,13 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
             AppField(investmentForm.cashName,{investmentForm.cashName=it.take(80)},tr("cash_account_name"),Modifier.testTag("tradeCashName"))
             AppField(investmentForm.cashBalance,{investmentForm.cashBalance=it},tr("trade_opening_balance",currency),Modifier.testTag("tradeCashBalance"),KeyboardOptions(keyboardType=KeyboardType.Decimal))
         }
-        if(investmentTrade) InvestmentSettlementFields(investmentForm,income,ledger.assets,cashId,currency,settings.base,rate,{rate=it},busy,vm)
+        if(investmentTrade) InvestmentSettlementFields(investmentForm,income,ledger.assets,cashId,currency,settings.base,rate,{rate=it},busy,vm,original)
         }
         if(currency!=settings.base && !investmentTrade) {
-            CompactFormRow({AppField(rate,{rate=it},tr("manual_rate" ,currency,settings.base),it.testTag("exchangeRate"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},
-                {modifier->Column(modifier) {FetchRate(settings,currency,!busy) {rate=it}}},firstWeight=2f)
+            ExchangeRateControl(settings,currency,rate,!busy,"exchangeRate") {rate=it}
         }
         val preview=if(investmentTrade) null else runCatching {NativeCore.converted(NativeCore.amount(amount,decimals(currency)),currency,settings.base,rate).second}.getOrNull()
-        if(preview!=null) Text(tr("converted_amount" ,money(preview,settings.base)),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold)
+        if(preview!=null && currency!=settings.base) FormValueSummary(tr("converted_amount",money(preview,settings.base)))
         DateTimeControls(time,{time=it},compact=true)
         AppField(note,{note=it.take(1000)},tr("note_optional"),Modifier.testTag("entryNote"),singleLine=false)
         AppSecondaryButton(onClick={picker.launch("image/*")},enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text(if(photo.isBlank()) tr("add_receipt") else tr("replace_receipt"))}
@@ -175,9 +176,8 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
             AsyncImage(File(context.filesDir,"receipts/$photo"),tr("receipt_image"),Modifier.fillMaxWidth().height(220.dp))
             AppTextButton(onClick={photo=""}) {Text(tr("remove_receipt"))}
         }
-        if(!investmentTrade && !transfer) FormHelp(tr("cash_entry_note")+(if(currency!=settings.base) "\n"+tr("rate_snapshot_note") else ""))
         if(error!=null) Text(tr.error(error!!),color=MaterialTheme.colorScheme.error)
-        AppButton(if(original==null) tr("save_entry") else tr("save_changes"),onClick={
+        FormActions(original!=null,save={actionModifier->AppButton(if(original==null) tr("save_entry") else tr("save_changes"),onClick={
             busy=true;error=null
             scope.launch {
                 runCatching {
@@ -207,8 +207,9 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
                     }
                 }.onSuccess {dismiss(onClose)}.onFailure {error=tr.error(it);busy=false}
             }
-        },modifier=Modifier.fillMaxWidth().testTag("saveEntry"),enabled=!busy && !investmentForm.fetching)
-        if(original!=null) AppTextButton(onClick={delete=true},enabled=!busy,modifier=Modifier.fillMaxWidth()) {Text(tr("delete_entry_action"),color=MaterialTheme.colorScheme.error)}
+        },modifier=actionModifier.testTag("saveEntry"),enabled=!busy && !investmentForm.fetching)},delete={actionModifier->
+            AppSecondaryButton(onClick={delete=true},enabled=!busy,modifier=actionModifier.testTag("deleteEntry")) {Text(tr("delete_short"),color=MaterialTheme.colorScheme.error)}
+        })
     }
     if(addingCategory) CategoryManager(income,ledger.categories,vm,{addingCategory=false}) {category=it;addingCategory=false}
     if(discard) Confirm(tr("discard_title"),tr("discard_entry_body"),{discard=false},{discard=false;exit.request(onClose)})
@@ -259,7 +260,7 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
         }
         if(kind==AssetKind.INVESTMENT) Picker(tr("asset_type"),assetCategories,category,{if(category!=it) price="";category=it;quoteInfo="";market="";if(original==null && amount.isBlank() && price.isBlank() && quantity.isBlank()) {calculated=it!="其他资产";currency=if(it=="A股") "CNY" else if(it=="美股") "USD" else currency;rate=""}},tag="assetTypeSelector")
         if(category=="其他资产") AppField(name,{name=it.take(80)},tr(if(kind==AssetKind.CASH) "cash_account_name" else "asset_name"),Modifier.testTag("assetName"))
-        if(calculated || category!="其他资产") Picker(tr("valuation_currency"),currencies,currency,{currency=it;rate="";quoteInfo="";if(category!="其他资产") price=""},tag="assetCurrency")
+        if(calculated || category!="其他资产") CurrencyPicker(currency,{currency=it;rate="";quoteInfo="";if(category!="其他资产") price=""},tag="assetCurrency")
         if(category!="其他资产") Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             val symbolKey=when(category) {"美股"->"stock_symbol";"A股"->"cn_stock_symbol";"虚拟货币"->"crypto_symbol";"贵金属"->"metal_symbol";else->"forex_symbol"}
             AppField(symbol,{symbol=it.take(80);quoteInfo="";market="";price=""},tr(symbolKey),Modifier.testTag("assetSymbol"),supportingText=tr(symbolKey+"_hint"))
@@ -282,22 +283,20 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
                 {AppField(price,{price=it;quoteInfo=""},tr("asset_price" ,currency),it.testTag("assetPrice"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))})
         } else if(category=="其他资产") CompactFormRow(
             {AppField(amount,{amount=it},tr(if(kind==AssetKind.CASH) "cash_account_balance" else "asset_total",currency),it.testTag("assetAmount"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},
-            {modifier->Box(modifier) {Picker(tr("entry_currency"),currencies,currency,{currency=it;rate="";quoteInfo=""},tag="assetCurrency")}})
+            {modifier->Box(modifier) {CurrencyPicker(currency,{currency=it;rate="";quoteInfo=""},tag="assetCurrency")}})
         else AppField(amount,{amount=it},tr("asset_total",currency),Modifier.testTag("assetAmount"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         if(currency!=settings.base) {
-            CompactFormRow({AppField(rate,{rate=it},tr("manual_rate" ,currency,settings.base),it.testTag("assetRate"),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},
-                {modifier->Column(modifier) {FetchRate(settings,currency,!busy) {rate=it}}},firstWeight=2f)
+            ExchangeRateControl(settings,currency,rate,!busy,"assetRate") {rate=it}
             LaunchedEffect(currency,settings.base,settings.quoteServiceIdentity) {
                 if(rate.isBlank()) QuoteClient.cachedFx(settings,currency,settings.base)?.let {rate=it.value}
             }
         }
         val preview=runCatching {NativeCore.converted(assetValue(),currency,settings.base,rate).second}.getOrNull()
-        if(preview!=null) Text(tr("valuation_total" ,money(preview,settings.base)),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary)
+        if(preview!=null && (calculated || currency!=settings.base)) FormValueSummary(tr("valuation_total",money(preview,settings.base)))
         AppField(note,{note=it.take(1000)},tr("note_optional"),singleLine=false)
-        FormHelp(tr(if(kind==AssetKind.CASH) "cash_asset_note" else "asset_autofill_note")+"\n"+tr(if(kind==AssetKind.CASH) "cash_account_save_note" else "asset_save_note")+(if(calculated) "\n"+tr("decimal_precision_hint") else ""))
         if(original!=null) Text(tr("valuation_updated",Instant.ofEpochMilli(original.time).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(error!=null) Text(tr.error(error!!),color=MaterialTheme.colorScheme.error)
-        AppButton(tr("save_asset"),{
+        FormActions(original!=null,save={actionModifier->AppButton(tr("save_asset"),{
             busy=true;error=null;scope.launch {
                 runCatching {
                     require(!calculated || quantity.isNotBlank()) {tr("error_asset_quantity")}
@@ -305,8 +304,9 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
                     vm.saveAssetDraft(if(original==null) asset else asset.copy(id=original.id),rate)
                 }.onSuccess {dismiss(onClose)}.onFailure {error=tr.error(it)};busy=false
             }
-        },Modifier.fillMaxWidth(),!busy&&!fetching)
-        if(original!=null) AppTextButton(onClick={delete=true},modifier=Modifier.fillMaxWidth(),enabled=!busy) {Text(tr("delete_asset_action"),color=MaterialTheme.colorScheme.error)}
+        },actionModifier.testTag("saveAsset"),!busy&&!fetching)},delete={actionModifier->
+            AppSecondaryButton(onClick={delete=true},modifier=actionModifier.testTag("deleteAsset"),enabled=!busy) {Text(tr("delete_short"),color=MaterialTheme.colorScheme.error)}
+        })
     }
     if(discard) Confirm(tr("discard_title"),tr("discard_asset_body"),{discard=false},{discard=false;exit.request(onClose)})
     if(delete && original!=null) Confirm(tr("delete_asset_title"),tr("delete_asset_body"),{delete=false},{delete=false;busy=true;scope.launch {runCatching {vm.delete(original)}.onSuccess {exit.request(onClose)}.onFailure {error=tr.error(it)};busy=false}})
@@ -448,19 +448,24 @@ internal val LocalCompactForms=staticCompositionLocalOf {false}
     pendingBase?.let {base -> Confirm(tr("base_change_title",base),tr("base_change_body",settings.base,base),{pendingBase=null},{pendingBase=null;update(settings.copy(base=base))})}
 }
 
-@Composable private fun FetchRate(settings:Settings,currency:String,enabled:Boolean,onValue:(String)->Unit) {
+@Composable internal fun ExchangeRateControl(settings:Settings,currency:String,value:String,enabled:Boolean,tag:String,onValue:(String)->Unit) {
     val tr=LocalStrings.current
     var fetching by remember(currency,settings.base) {mutableStateOf(false)}
     var info by remember(currency,settings.base) {mutableStateOf<String?>(null)}
     val scope=rememberCoroutineScope()
     val currentCurrency by rememberUpdatedState(currency)
     val currentOnValue by rememberUpdatedState(onValue)
-    AppTextButton(onClick={
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    val pairLabel=tr("rate_pair_label",currency,settings.base)
+    Text(pairLabel,Modifier.testTag("ratePairLabel"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    CompactFormRow({modifier->AppField(value,onValue,"",modifier.heightIn(min=56.dp).testTag(tag).semantics {contentDescription=pairLabel},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},
+        {modifier->AppSecondaryButton(modifier=modifier.heightIn(min=56.dp).testTag("fetchRate"),onClick={
         val requested=currency;fetching=true
         scope.launch {
             runCatching {QuoteClient(settings).freshFx(requested,settings.base)}.onSuccess {if(currentCurrency==requested) {currentOnValue(it.value);info=it.info}}.onFailure {if(currentCurrency==requested) info=tr.error(it)}
             if(currentCurrency==requested) fetching=false
         }
-    },enabled=enabled&&!fetching) {Text(if(fetching) tr("fetching_rate") else tr("fetch_rate"))}
+    },enabled=enabled&&!fetching) {Text(if(fetching) tr("fetch_rate_busy_short") else tr("fetch_rate_short"),Modifier.testTag("fetchRateLabel"),maxLines=1,softWrap=false)}},firstWeight=1.4f)
     info?.let {Text(tr.quote(it),style=MaterialTheme.typography.bodySmall)}
+    }
 }
