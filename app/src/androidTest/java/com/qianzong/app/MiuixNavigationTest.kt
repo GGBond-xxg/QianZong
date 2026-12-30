@@ -104,7 +104,11 @@ class MiuixNavigationTest {
             rule.waitUntil(5000) {vm.state.value.settings.style==AppStyle.MIUIX}
             rule.onNodeWithTag("openAbout").performScrollTo().performClick()
             rule.onNodeWithTag("aboutBack").assertIsDisplayed().performClick()
-            rule.onNodeWithTag("editorClose").performClick()
+            rule.waitUntil(5000) {rule.onAllNodesWithTag("aboutBack",useUnmergedTree=true).fetchSemanticsNodes().isEmpty()}
+            // About is below the fold; reveal the settings header before tapping back.
+            rule.onNodeWithTag("editorScroll").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {it(0f,-10000f)}
+            rule.onNodeWithTag("editorClose").assertIsDisplayed().performClick()
+            rule.waitUntil(5000) {rule.onAllNodesWithTag("editorPage",useUnmergedTree=true).fetchSemanticsNodes().isEmpty()}
             rule.onDockTab(2).performClick().assertIsSelected()
             LedgerStore(rule.activity,name).use {
                 assertEquals(AppStyle.MIUIX,it.settings().style)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -58,9 +58,7 @@ object BottomDockDefaults {
     const val ReleaseDuration=280
     val IconSize=24.dp
     val Gap=10.dp
-    val SplitGap=2.dp
-    val SplitInnerCorner=4.dp
-    val SplitPressedInnerCorner=8.dp
+    val MaterialHeight=54.dp
     val BottomSpace: Dp
         @Composable get() = when {
             WindowInsets.navigationBars.getBottom(LocalDensity.current)==0 -> 20.dp
@@ -74,31 +72,6 @@ object BottomDockDefaults {
     val OuterPadding: PaddingValues
         @Composable get() = PaddingValues(start=Margin,end=Margin,top=TopSpace,bottom=BottomSpace)
 }
-/** Each half owns its outline; fast taps still get a visible release transition. */
-@Composable private fun splitInnerCorner(interaction:MutableInteractionSource,motionEnabled:Boolean):Dp {
-    val corner=remember {Animatable(BottomDockDefaults.SplitInnerCorner.value)}
-    LaunchedEffect(interaction,motionEnabled) {
-        val presses=mutableSetOf<PressInteraction.Press>()
-        corner.snapTo(BottomDockDefaults.SplitInnerCorner.value)
-        interaction.interactions.collectLatest {event ->
-            when(event) {
-                is PressInteraction.Press -> presses.add(event)
-                is PressInteraction.Release -> presses.remove(event.press)
-                is PressInteraction.Cancel -> presses.remove(event.press)
-                else -> return@collectLatest
-            }
-            val rest=BottomDockDefaults.SplitInnerCorner.value
-            val pressed=BottomDockDefaults.SplitPressedInnerCorner.value
-            if(!motionEnabled) corner.snapTo(rest)
-            else if(presses.isNotEmpty()) corner.animateTo(pressed,tween(140, easing=FastOutSlowInEasing))
-            else {
-                if(event is PressInteraction.Release && corner.value==rest) corner.snapTo(pressed)
-                corner.animateTo(rest,tween(260, easing=FastOutSlowInEasing))
-            }
-        }
-    }
-    return if(motionEnabled) corner.value.dp else BottomDockDefaults.SplitInnerCorner
-}
 @Composable fun AppBottomDock(selected: Int,onSelect: (Int)->Unit,onAdd: ()->Unit,settings: Settings,backdrop: Backdrop,hidden:Boolean,modifier:Modifier=Modifier,effectsAllowed:Boolean=true) {
     if(settings.style==AppStyle.MIUIX) {
         MiuixBottomDock(selected,onSelect,onAdd,hidden,modifier)
@@ -111,13 +84,8 @@ object BottomDockDefaults {
     val density=LocalDensity.current
     val glass=settings.style==AppStyle.GLASS && settings.effects && effectsAllowed && LocalMotionEnabled.current && Build.VERSION.SDK_INT>=33
     val motionEnabled=LocalMotionEnabled.current
-    val joined=settings.style==AppStyle.MATERIAL
-    val navInteraction=remember {MutableInteractionSource()}
-    val addInteraction=remember {MutableInteractionSource()}
-    val navCorner=splitInnerCorner(navInteraction,motionEnabled)
-    val addCorner=splitInnerCorner(addInteraction,motionEnabled)
-    val navShape=RoundedCornerShape(topStart=d.Height/2,bottomStart=d.Height/2,topEnd=navCorner,bottomEnd=navCorner)
-    val addShape=RoundedCornerShape(topStart=addCorner,bottomStart=addCorner,topEnd=d.Height/2,bottomEnd=d.Height/2)
+    val material=settings.style==AppStyle.MATERIAL
+    val height=if(material) d.MaterialHeight else d.Height
     val surface=MaterialTheme.colorScheme.surfaceContainer
     val tint=MaterialTheme.colorScheme.surface.copy(alpha=0.16f)
     val actionColor=if(glass) {if(MaterialTheme.colorScheme.surface.luminance()>.5f) Color(0xFF0088FF) else Color(0xFF0091FF)} else MaterialTheme.colorScheme.primary
@@ -125,16 +93,15 @@ object BottomDockDefaults {
     val currentSelected by rememberUpdatedState(selected)
     val selectTab by rememberUpdatedState(onSelect)
     fun Modifier.capsule():Modifier = if(glass) drawBackdrop(backdrop,shape={CircleShape},effects={ vibrancy(); if(settings.blur>0) blur(settings.blur.dp.toPx()); lens(10.dp.toPx(),18.dp.toPx()) },onDrawSurface={drawRect(tint)}) else shadow(8.dp,CircleShape).background(surface,CircleShape)
-    Row(modifier.widthIn(max=d.MaxWidth).offset { IntOffset(0,with(density){offset.roundToPx()}) }.navigationBarsPadding().padding(d.OuterPadding).fillMaxWidth().testTag("bottomDock"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(joined) d.SplitGap else d.Gap)) {
-        BoxWithConstraints(Modifier.weight(1f).height(d.Height)
-            .then(if(joined) Modifier.shadow(4.dp,navShape).clip(navShape).background(surface) else Modifier).testTag("dockCapsule")) {
+    Row(modifier.widthIn(max=d.MaxWidth).offset { IntOffset(0,with(density){offset.roundToPx()}) }.navigationBarsPadding().padding(d.OuterPadding).fillMaxWidth().testTag("bottomDock").then(if(hidden) Modifier.clearAndSetSemantics {} else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(d.Gap)) {
+        BoxWithConstraints(Modifier.weight(1f).height(height).testTag("dockCapsule")) {
             val horizontal=if(settings.style==AppStyle.GLASS) 4.dp else 6.dp
             val itemWidth=(maxWidth-horizontal*2)/3
             val itemPx=with(density){itemWidth.toPx()}
             val horizontalPx=with(density){horizontal.toPx()}
             val selectionColor=MaterialTheme.colorScheme.primaryContainer
             val labels=listOf(tr("nav_ledger"),tr("nav_statistics"),tr("nav_assets"))
-            val icons=listOf(Icons.Outlined.ReceiptLong,Icons.Outlined.BarChart,Icons.Outlined.AccountBalanceWallet)
+            val icons=if(material) MiuixAppIcons.destinations else listOf(Icons.Outlined.ReceiptLong,Icons.Outlined.BarChart,Icons.Outlined.AccountBalanceWallet)
             val gesture=Modifier.pointerInput(settings.style,itemPx,hidden,glass) {
                 if(settings.style==AppStyle.GLASS && !glass && !hidden) dockDragGesture(
                     onPreview={startX,deltaX->
@@ -150,11 +117,10 @@ object BottomDockDefaults {
             labels.forEachIndexed { i,label ->
                 val interaction=remember { MutableInteractionSource() }
                 val pressAlpha=remember { Animatable(0f) }
-                LaunchedEffect(interaction,joined) {
+                LaunchedEffect(interaction) {
                     // Observe events rather than a Boolean: even a down/up within one frame fades out.
                     interaction.interactions.collectLatest { event ->
-                        if(joined) navInteraction.emit(event)
-                        else when(event) {
+                        when(event) {
                             is PressInteraction.Press -> pressAlpha.snapTo(1f)
                             is PressInteraction.Release, is PressInteraction.Cancel -> {
                                 if(event is PressInteraction.Release && pressAlpha.value==0f) pressAlpha.snapTo(1f)
@@ -164,8 +130,8 @@ object BottomDockDefaults {
                     }
                 }
                 val iconColor by animateColorAsState(if(selected==i) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,tween(260),label="dockIconColor")
-                Box(Modifier.weight(1f).height(d.ItemHeight).selectable(selected==i,interactionSource=interaction,indication=null,role=Role.Tab,onClick={onSelect(i)}).testTag("tab$i"),contentAlignment=Alignment.Center) {
-                    if(!joined) Box(Modifier.fillMaxWidth().padding(horizontal=d.SelectionInset-d.PressOutset).height(d.SelectionHeight+d.PressOutset*2).clip(CircleShape)
+                Box(Modifier.weight(1f).height(d.ItemHeight).selectable(selected==i,interactionSource=interaction,indication=null,role=Role.Tab,onClick={if(!hidden) onSelect(i)}).testTag("tab$i"),contentAlignment=Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal=d.SelectionInset-d.PressOutset).height(d.SelectionHeight+d.PressOutset*2).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha=.14f*pressAlpha.value),CircleShape)
                         .testTag("dockPress$i").semantics { this[MotionProgressKey]=pressAlpha.value })
                     Icon(icons[i],label,Modifier.size(d.IconSize),tint=iconColor)
@@ -198,7 +164,7 @@ object BottomDockDefaults {
                             // The physical row stays neutral, so dragging does not leave two blue tabs.
                             val color=MaterialTheme.colorScheme.onSurface
                             Box(Modifier.weight(1f).height(d.ItemHeight)
-                                .then(if(sampling) Modifier else Modifier.selectable(selected==i,interactionSource=interaction,indication=null,role=Role.Tab,onClick={onSelect(i)}).testTag("tab$i"))
+                                .then(if(sampling) Modifier else Modifier.selectable(selected==i,interactionSource=interaction,indication=null,role=Role.Tab,onClick={if(!hidden) onSelect(i)}).testTag("tab$i"))
                                 .graphicsLayer {scaleX=scale();scaleY=scale()},contentAlignment=Alignment.Center) {
                                 if(!sampling) Box(Modifier.fillMaxWidth().padding(horizontal=d.SelectionInset-d.PressOutset)
                                     .height(d.SelectionHeight+d.PressOutset*2).clip(CircleShape)
@@ -212,22 +178,17 @@ object BottomDockDefaults {
             } else {
                 val animatedPosition by animateFloatAsState(dragPosition?:selected.toFloat(),tween(if(dragPosition!=null) 70 else 300,easing=FastOutSlowInEasing),label="dockSelectionPosition")
                 val position=if(motionEnabled) animatedPosition else dragPosition?:selected.toFloat()
-                if(!joined) Box(Modifier.fillMaxSize().capsule())
-                Box(Modifier.offset {IntOffset(with(density){(horizontal+d.SelectionInset+itemWidth*position).roundToPx()},with(density){((d.Height-d.SelectionHeight)/2).roundToPx()})}
+                Box(Modifier.fillMaxSize().capsule())
+                Box(Modifier.offset {IntOffset(with(density){(horizontal+d.SelectionInset+itemWidth*position).roundToPx()},with(density){((height-d.SelectionHeight)/2).roundToPx()})}
                     .width(itemWidth-d.SelectionInset*2).height(d.SelectionHeight).clip(CircleShape)
                     .background(selectionColor,CircleShape).testTag("dockIndicator"))
                 tabs()
             }
         }
-        if(joined) {
-            Box(Modifier.size(d.Height).shadow(4.dp,addShape).clip(addShape).background(surface)
-                .clickable(interactionSource=addInteraction,indication=null,role=Role.Button,onClick=onAdd).testTag("addEntry"),contentAlignment=Alignment.Center) {
-                Icon(Icons.Outlined.Add,tr("add_entry"),Modifier.size(d.IconSize),tint=MaterialTheme.colorScheme.primary)
-            }
-        } else if(glass) CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+        if(glass) CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
             GlassAction(onAdd,Modifier.size(d.Height).testTag("addEntry"),primary=true,contentPadding=PaddingValues(0.dp),shape=CircleShape) {
                 Icon(Icons.Outlined.Add,tr("add_entry"),Modifier.size(d.IconSize))
             }
-        } else Box(Modifier.size(d.Height).capsule().clip(CircleShape).background(actionColor).clickable(role=Role.Button,onClick=onAdd).testTag("addEntry"),contentAlignment=Alignment.Center) {Icon(Icons.Outlined.Add,tr("add_entry"),Modifier.size(d.IconSize),tint=MaterialTheme.colorScheme.onPrimary)}
+        } else Box(Modifier.size(height).capsule().clip(CircleShape).background(actionColor).clickable(role=Role.Button,onClick={if(!hidden) onAdd()}).testTag("addEntry"),contentAlignment=Alignment.Center) {Icon(if(material) MiuixAppIcons.add else Icons.Outlined.Add,tr("add_entry"),Modifier.size(d.IconSize),tint=MaterialTheme.colorScheme.onPrimary)}
     }
 }
